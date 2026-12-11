@@ -67,7 +67,6 @@ struct SavedChartPicker: View {
 
     private func select(_ item: StoredChart) { choose(item); presented = false }
     private func dateLabel(_ item: StoredChart) -> String {
-        let input = item.chart.input
-        return String(format: "%02d.%02d.%04d · %02d:%02d", input.day, input.month, input.year, input.hour, input.minute)
+        WorkspaceModel.dateSummary(for: item.chart.input)
     }
 }

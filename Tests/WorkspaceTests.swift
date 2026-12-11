@@ -18,6 +18,57 @@ struct WorkspaceTests {
         }
     }
 
+    static func checkMoscowFold(engine: AstrologEngine, root: URL, databaseURL: URL) async throws {
+        let atlas = CityAtlas(url: root.appendingPathComponent("Upstream/Astrolog/atlas.as"))
+        guard let city = atlas.search("Moscow").first(where: { $0.region == "RU" }) else {
+            throw WorkspaceTestFailure(description: "Missing Moscow atlas entry")
+        }
+        var input = ChartInput(year: 2014, month: 10, day: 26, hour: 1, minute: 30,
+                               longitude: city.longitude, latitude: city.latitude,
+                               timeZoneIdentifier: city.timeZoneIdentifier, cityID: city.id, usesAutomaticTimeZone: true)
+        let matches = try CivilTimeResolver.matches(input, timeZoneIdentifier: city.timeZoneIdentifier)
+        try require(matches.map(\.utcOffset) == [4, 3], "Moscow must offer UTC+04:00 before UTC+03:00")
+        try require(matches[1].date.timeIntervalSince(matches[0].date) == 3600, "Moscow occurrences must be an hour apart")
+
+        let writer = WorkspaceModel(engine: engine, databaseURL: databaseURL)
+        for match in matches {
+            input.utcOffset = match.utcOffset
+            writer.newChart()
+            try writer.commitEditorChart(SavedChart(title: "Moscow", place: city.label, input: input), secondary: false)
+            try await waitUntilFinished { writer.isCalculating }
+        }
+
+        let reader = WorkspaceModel(engine: engine, databaseURL: databaseURL)
+        guard reader.savedCharts.count == 2,
+              let first = reader.savedCharts.first(where: { $0.chart.input.utcOffset == 4 }),
+              let second = reader.savedCharts.first(where: { $0.chart.input.utcOffset == 3 }) else {
+            throw WorkspaceTestFailure(description: "Both Moscow occurrences must survive a relaunch as distinct records")
+        }
+        reader.openStoredChart(first)
+        reader.openStoredChart(second, secondary: true)
+        try await waitUntilFinished { reader.isCalculating }
+        try require(reader.input == first.chart.input && reader.secondaryInput == second.chart.input
+                    && reader.dateSummary == "26.10.2014 · 01:30 · UTC+04:00"
+                    && reader.secondaryDateSummary == "26.10.2014 · 01:30 · UTC+03:00",
+                    "Reopened Moscow charts must show the saved occurrences")
+        for (restored, match) in zip([reader.input, reader.secondaryInput], matches) {
+            input.utcOffset = match.utcOffset
+            try require(restored == input, "The atlas city, automatic zone and entire input must round-trip")
+        }
+        for transit in [false, true] {
+            reader.runComparison(transit: transit)
+            try await waitUntilFinished { reader.reportIsRunning }
+            guard let result = reader.comparison, result.transit == transit, !result.aspects.isEmpty else {
+                throw WorkspaceTestFailure(description: "Missing Moscow comparison")
+            }
+            for (snapshot, match) in zip([result.primary, result.secondary], matches) {
+                let expectedJulianDay = 2440587.5 + match.date.timeIntervalSince1970 / 86400
+                try require(abs(snapshot.julianDay - expectedJulianDay) < 0.000001,
+                            "Each ring must use its own saved instant in synastry and transits")
+            }
+        }
+    }
+
     static func main() async {
         do {
             let root = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? FileManager.default.currentDirectoryPath)
@@ -31,9 +82,14 @@ struct WorkspaceTests {
                 UserDefaults.standard.set(previousLanguage, forKey: "appLanguage")
                 UserDefaults.standard.set(previousPreferences, forKey: "chartPreferences")
             }
-            let model = WorkspaceModel(engine: engine)
-            model.errorMessage = nil // Bundled books are optional in this headless harness.
             var checks: [String] = []
+            let dbFolder = FileManager.default.temporaryDirectory.appendingPathComponent("AstraGlass-workspace-db-" + UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: dbFolder) }
+            try await checkMoscowFold(engine: engine, root: root, databaseURL: dbFolder.appendingPathComponent("moscow.json"))
+            checks.append("Moscow 2014-10-26 01:30 +04:00 and +03:00 survive editor save, relaunch and both comparison modes")
+
+            let model = WorkspaceModel(engine: engine, databaseURL: dbFolder.appendingPathComponent("workspace.json"))
+            model.errorMessage = nil // Bundled books are optional in this headless harness.
 
             let savedSecondary = SavedChart(title: "Вторая карта из файла", place: "Катманду",
                                             input: ChartInput(utcOffset: 5.75, longitude: 85.324, latitude: 27.7172))
@@ -188,8 +244,6 @@ struct WorkspaceTests {
             }
             checks.append("Unavailable interpretation collections are absent from the picker and stale selections are harmless")
 
-            let dbFolder = FileManager.default.temporaryDirectory.appendingPathComponent("AstraGlass-workspace-db-" + UUID().uuidString)
-            defer { try? FileManager.default.removeItem(at: dbFolder) }
             let dbURL = dbFolder.appendingPathComponent("charts.json")
             let dbModel = WorkspaceModel(engine: engine, databaseURL: dbURL)
             dbModel.creatingChart = true

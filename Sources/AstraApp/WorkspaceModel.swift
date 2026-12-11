@@ -143,7 +143,7 @@ final class WorkspaceModel: ObservableObject {
     }
     var dateSummary: String { Self.dateSummary(for: input) }
     var secondaryDateSummary: String { Self.dateSummary(for: secondaryInput) }
-    private static func dateSummary(for input: ChartInput) -> String {
+    static func dateSummary(for input: ChartInput) -> String {
         let offsetMinutes = Int((abs(input.utcOffset) * 60).rounded())
         let zone = String(format: "UTC%@%02d:%02d", input.utcOffset < 0 ? "−" : "+", offsetMinutes / 60, offsetMinutes % 60)
         return String(format: "%02d.%02d.%04d · %02d:%02d · %@", input.day, input.month, input.year, input.hour, input.minute, zone)

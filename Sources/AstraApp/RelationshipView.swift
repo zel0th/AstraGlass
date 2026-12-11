@@ -48,7 +48,7 @@ struct RelationshipView: View {
                             selectedSecondaryPlanet: model.comparisonSecondarySelected ? model.comparisonPlanet : nil,
                             selectSecondary: { model.selectComparisonPlanet($0, secondary: true) })
                             .frame(width: max(420, viewport.size.width - 56), height: max(420, viewport.size.width - 56))
-                        Text(L10n.text("① Внешний ряд — основная карта. ② Внутренний ряд, пунктирная рамка — вторая карта. Линии в центре показывают только межкартные аспекты.", "① Outer row: primary chart. ② Inner row, dashed outline: second chart. Central lines show only cross-chart aspects."))
+                        Text(L10n.text("Планеты внутреннего кольца отмечены пунктирной рамкой. Линии в центре показывают только межкартные аспекты.", "Planets on the inner ring have dashed outlines. Central lines show only cross-chart aspects."))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Text(L10n.text("Дома и зодиак — основной карты. Обе группы планет рассчитаны в одной системе зодиака.", "Houses and zodiac follow the primary chart. Both sets of planets use the same zodiac convention."))
@@ -77,8 +77,15 @@ struct RelationshipView: View {
     }
 
     private func chartLabel(secondary: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(secondary ? (transit ? L10n.text("② Транзитная дата", "② Transit date") : L10n.text("② Вторая карта", "② Second chart")) : L10n.text("① Основная карта", "① Primary chart"))
+        let heading = if !secondary {
+            L10n.text("① Основная карта · Внешнее кольцо", "① Primary chart · Outer ring")
+        } else if transit {
+            L10n.text("② Транзитная дата · Внутреннее кольцо", "② Transit date · Inner ring")
+        } else {
+            L10n.text("② Вторая карта · Внутреннее кольцо", "② Second chart · Inner ring")
+        }
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(heading)
                 .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             Text(secondary ? model.secondaryTitle : model.title).font(.headline)
             Text(secondary ? model.secondaryPlace : model.place).font(.caption).foregroundStyle(.secondary)

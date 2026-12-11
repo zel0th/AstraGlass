@@ -38,7 +38,7 @@ struct SavedChartsView: View {
                         Image(systemName: "circle.hexagongrid").foregroundStyle(AstroStyle.accent).font(.title2)
                         VStack(alignment: .leading, spacing: 5) {
                             Text(item.chart.title).font(.headline)
-                            Text(item.chart.place + " · " + String(format: "%02d.%02d.%04d · %02d:%02d", item.chart.input.day, item.chart.input.month, item.chart.input.year, item.chart.input.hour, item.chart.input.minute)).font(.subheadline).foregroundStyle(.secondary)
+                            Text(item.chart.place + " · " + WorkspaceModel.dateSummary(for: item.chart.input)).font(.subheadline).foregroundStyle(.secondary)
                             Text(houseSystemName(item.chart.input.houseSystem)).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()

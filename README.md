@@ -1,8 +1,8 @@
 # AstraGlass
 
-**AstraGlass 0.3.6:** приложение собрано и проверено на macOS 27.2 (Apple silicon). [Скачать DMG и ZIP](https://github.com/zel0th/AstraGlass/releases/tag/v0.3.6) · [Изменения и проверки](docs/RELEASE-0.3.6.md). Откройте DMG и перетащите AstraGlass в «Программы». Astrolog 8.0 уже встроен в приложение; отдельная установка не нужна.
+Приложение **AstraGlass 0.3.7** собрано и проверено на macOS 27.2.1 (Apple silicon). [Скачать DMG и ZIP](https://github.com/zel0th/AstraGlass/releases/tag/v0.3.7) · [Изменения и проверки](docs/RELEASE-0.3.7.md). Откройте DMG и перетащите AstraGlass в «Программы». Astrolog 8.0 уже встроен в приложение; отдельная установка не нужна.
 
-Нативное приложение для **macOS 27 и Apple silicon**: расчёты Astrolog 8.0, интерфейс SwiftUI с системными элементами Liquid Glass и локальная библиотека трактовок Авессалома Подводного.
+Нативное приложение для **macOS 27 и Apple silicon**: расчёты Astrolog 8.0, интерфейс SwiftUI с системными элементами Liquid Glass и поддержка локальной библиотеки трактовок Авессалома Подводного.
 
 AstraGlass использует настоящий движок Astrolog, а не самостоятельные приближённые формулы. Основные действия доступны через интерфейс Mac; расширенные режимы представлены отчётами и графикой Astrolog. Это первая версия приложения, а не полный перенос каждого окна, макроса и режима анимации оригинала.
 
@@ -12,11 +12,13 @@ AstraGlass использует настоящий движок Astrolog, а н�
 - Таблицы положений, ретроградности, аспектов и куспидов; 40 вариантов систем домов; тропический и сидерический зодиак.
 - Синастрия и транзиты на выбранную дату: нативная двойная карта и русская таблица положений/межкартных аспектов; отдельный расчёт транзитов на месяц.
 - 11 графических режимов: натальная и двойная карты, композит, матрица аспектов, астрокартография, небесная сфера, горизонт, орбиты, глобус, эфемериды и календарь.
-- Экспорт нативной карты в PDF/PNG, графики Astrolog в PNG/BMP, текстовых отчётов в TXT; сохранение и открытие карт в собственном JSON-формате.
+- Экспорт натальной карты в PDF/PNG, графики Astrolog в PNG/BMP, текстовых отчётов в TXT; сохранение и открытие карт в собственном JSON-формате.
 - Поиск по локальным текстам без учёта регистра и е/ё, указание первоисточника каждого раздела, импорт пользовательского индекса.
 - Светлое, тёмное и системное оформление, изменяемые боковые панели, стандартные меню и сочетания клавиш.
 
-[Подробное сравнение с Astrolog](docs/FEATURES.md) · [Начало работы](docs/GETTING_STARTED.md) · [Измерения производительности](docs/PERFORMANCE.md) · [Изменения 0.3.6](docs/RELEASE-0.3.6.md)
+[Подробное сравнение с Astrolog](docs/FEATURES.md) · [Начало работы](docs/GETTING_STARTED.md) · [Измерения производительности](docs/PERFORMANCE.md) · [Изменения 0.3.7](docs/RELEASE-0.3.7.md)
+
+В версии 0.3.7 в карточках над колесом указаны внешнее и внутреннее кольца. В списках сохранённых карт рядом с местным временем видно смещение UTC. Это позволяет отличить два вхождения одного часа при переводе часов назад. [English project page](https://zel0th.github.io/AstraGlass/)
 
 В версии 0.3.6 линии от символов планет и точек заканчиваются в вершинах аспектов. Градусы возле символов убраны, сами символы немного уменьшены; отметки ретроградности сохранены. Изменения действуют в натальной карте, синастрии, транзитах и нативном экспорте карты.
 
@@ -83,6 +85,6 @@ python3 scripts/benchmark.py
 
 ## English
 
-AstraGlass is a native macOS 27 astrology application for Apple silicon, built with SwiftUI and system Liquid Glass controls. It combines the real Astrolog 8.0 engine with natal charts, synastry and transit reports, eleven graphics presets, PDF/PNG export, and a searchable local interpretation library. Users import their own Podvodny documents; the public repository does not redistribute the books. This release does not claim complete parity with every original Astrolog UI, animation, or macro feature. The source is licensed under AGPL-3.0-or-later.
+AstraGlass is a native macOS 27 astrology application for Apple silicon, built with SwiftUI and system Liquid Glass controls. It combines the real Astrolog 8.0 engine with natal charts, synastry and transit reports, eleven graphics presets, natal chart PDF/PNG export, and a searchable local interpretation library. Users import their own Podvodny documents; the public repository does not redistribute the books. This release does not claim complete parity with every original Astrolog UI, animation, or macro feature. The source is licensed under AGPL-3.0-or-later.
 
 Шрифт `AstraGlass Astrology` создан из Astronomicon Roberto Corona (SIL OFL 1.1) и ASCII-глифов DejaVu Sans. Исходные шрифты, лицензии и скрипт воспроизведения включены в репозиторий; обычная сборка использует готовый TTF. Источник: https://astronomicon.co/en/astronomicon-fonts/.

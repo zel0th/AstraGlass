@@ -1,0 +1,28 @@
+{
+  "version": "0.3.7",
+  "platform": "macOS 27.2.1 arm64",
+  "packaging": "bash scripts/package.sh --public",
+  "artifacts": [
+    {
+      "file": "AstraGlass-0.3.7-macOS-arm64.dmg",
+      "bytes": 4507278,
+      "sha256": "6368a2a45fa630ff332e83a86b72b8c89910a2ff11d108101b198bd9f52be2cf",
+      "personal": false
+    },
+    {
+      "file": "AstraGlass-0.3.7-macOS-arm64.zip",
+      "bytes": 4167530,
+      "sha256": "a68685d56f1b33420fe731f99499ccf87ea95ca6b5330f2f6b24190996cd1506",
+      "personal": false
+    }
+  ],
+  "checks": [
+    "Swift 6 optimized build, ad hoc signatures, ZIP integrity and executable permissions",
+    "DMG verification and read-only mount, Applications link, relocated Astrolog checks",
+    "All 22 payload files match across DMG and ZIP by SHA-256. No interpretation index, source books, personal charts or profiling requests.",
+    "Public ZIP GUI with isolated test data: explicit choice required for 2014-10-26 01:30 Europe/Moscow. Saved both occurrences and reopened them after relaunch via My Charts and From Library.",
+    "Synastry and transits: primary outer ring +04:00, secondary or transit inner ring +03:00, no new text on planet markers. Moon positions 26°03′ and 26°36′ Scorpio matched the transit table.",
+    "Workspace: both Astrolog Julian days match the time-zone resolver in both modes.",
+    "Core 19, atlas 27, workspace 17 groups. Relocated helper, database, resources, localization and PDF regressions passed."
+  ]
+}

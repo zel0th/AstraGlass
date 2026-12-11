@@ -1,6 +1,6 @@
 # AstraGlass — continuation checkpoint
 
-Updated: 5 November 2026 (Moscow). Version **0.3.6**.
+Updated: 11 December 2026 (Moscow). Version **0.3.7**.
 
 ## Repository and authorization
 - Continue this repository, not the old AstrologMac project.
@@ -17,6 +17,16 @@ Updated: 5 November 2026 (Moscow). Version **0.3.6**.
 - Local Podvodny corpus: 823 sections / 4 documents. Russian-only lookup/search/PDF; absent custom corpus hidden.
 - Txt3 remains retired: hidden from settings, excluded by build whitelist and package validators; original kept only in PrivateCorpus.
 - Responsive ChartDashboardLayout, proportional glyph scaling, bottom summary strip; inspector default 800, resizable 360–1200.
+
+## 0.3.7 changes
+- The existing comparison cards identify the outer primary and inner second chart or transit date in RU/EN. Planet rendering is unchanged.
+- Both saved-chart lists reuse the chart UTC summary. Storage format, calculations and exports are unchanged.
+- Workspace regression uses a temporary database and real Astrolog. Both 2014-10-26 01:30 Europe/Moscow occurrences (+04, +03) survive save and reopen. Both modes match the expected Julian days.
+- Core 19, atlas 27, workspace 17 groups, bundled engine, database, resources, localization and PDF passed on macOS 27.2.1 arm64.
+- Public packaging only. Read-only DMG checks and ZIP verification passed. No install over the user's app.
+- GUI from the extracted public ZIP, isolated database: saved both occurrences, quit, reopened them via My Charts and From Library. Synastry and Transits displayed both headings, offsets and two sets of glyphs. Moon positions 26°03′ / 26°36′ Scorpio also matched the transit table.
+- English site at https://zel0th.github.io/AstraGlass/ (HTTPS 200, verified byte-for-byte). Publish only site/ to gh-pages. Normal fast-forward updates only.
+- Release https://github.com/zel0th/AstraGlass/releases/tag/v0.3.7 uses the public DMG, ZIP, git archive of the tagged source and SHA256SUMS. See docs/validation/distribution-0.3.7.json.
 
 ## 0.3.6 changes
 - Planet/point leaders and colored dots now share the exact aspect vertex radius and longitude in natal and comparison wheels.
@@ -42,7 +52,7 @@ Updated: 5 November 2026 (Moscow). Version **0.3.6**.
 - House buttons are below planets/signs/aspects; their content shape excludes the center and outer zodiac band. VoiceOver labels included.
 - Previous 0.3.3: selectable conjunction badges, shared aspect colors, house tints, calendar pickers and saved-chart editor chooser remain.
 
-## Validation this milestone
+## Validation for 0.3.6
 - Swift 6 optimized arm64 build and relocated natal/comparison/report/graphic checks passed.
 - Resource suite passed: all glyphs/colors, 22 clustered labels per row, house hit regions, calendar and Podvodny corpus.
 - GUI: natal and native synastry inspected; leaders meet aspect vertices, no degree labels, retrograde marks visible; cross-chart opposition selection works.
@@ -54,11 +64,12 @@ Updated: 5 November 2026 (Moscow). Version **0.3.6**.
 ```sh
 bash scripts/test.sh
 bash scripts/test-workspace.sh
+bash scripts/test-bundle-engine.sh
+bash scripts/test-database.sh
 bash scripts/test-resources.sh
 bash scripts/test-pdf.sh
 python3 scripts/check-localizations.py
 bash scripts/package.sh --public
-bash scripts/package.sh --with-corpus
 ```
 
 ## Distribution and boundaries

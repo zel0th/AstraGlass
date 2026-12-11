@@ -1,5 +1,6 @@
 {
   "checks" : [
+    "Moscow 2014-10-26 01:30 +04:00 and +03:00 survive editor save, relaunch and both comparison modes",
     "Second-chart file import preserves place, title, coordinates and visible UTC offset",
     "Invalid dates and unsupported chart versions are rejected before modifying workspace data",
     "Monthly transits use the secondary UTC offset and preserve natal chart time",
@@ -18,6 +19,6 @@
     "All twelve houses open the inspector with matching passages; planet selection clears house selection"
   ],
   "failed" : 0,
-  "passed" : 16,
-  "timestamp" : "2026-11-04T22:46:42Z"
+  "passed" : 17,
+  "timestamp" : "2026-12-11T09:07:04Z"
 }
