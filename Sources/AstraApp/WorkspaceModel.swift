@@ -115,7 +115,7 @@ final class WorkspaceModel: ObservableObject {
             positions: snapshot.positions.filter { preferences.enabledObjects.contains($0.id) },
             houseCusps: snapshot.houseCusps,
             aspects: snapshot.aspects.filter { preferences.enabledAspects.contains($0.kind) && preferences.enabledObjects.contains($0.first) && preferences.enabledObjects.contains($0.second) },
-            unavailableObjects: snapshot.unavailableObjects.filter { preferences.enabledObjects.contains($0) }, rawReport: snapshot.rawReport)
+            unavailableObjects: snapshot.unavailableObjects.filter { preferences.enabledObjects.contains($0) }, rawReport: snapshot.rawReport, ascendant: snapshot.ascendant, midheaven: snapshot.midheaven)
     }
     var unavailableObjectNames: [String] { displaySnapshot?.unavailableObjects.map { AstroStyle.name($0) } ?? [] }
     var selectedPosition: PlanetPosition? { snapshot?.positions.first { $0.id == selectedPlanet } }

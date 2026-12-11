@@ -5,6 +5,7 @@ struct ChartEditor: View {
     @ObservedObject var model: WorkspaceModel
     let secondary: Bool
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("defaultAccountsForDaylightSavingTime") private var defaultAccountsForDST = true
     @StoredState private var title = ""
     @StoredState private var place = ""
     @StoredState private var input = ChartInput()
@@ -16,9 +17,17 @@ struct ChartEditor: View {
     @StoredState private var initialized = false
     @StoredState private var resolvedCivilFields: [Int] = []
     @StoredState private var resolvedAutomaticTimeZone = false
+    @StoredState private var resolvedAccountsForDST = true
     @StoredState private var loadedChartID: UUID?
     private let atlas = CityAtlas.shared
     private var civilFields: [Int] { [input.year, input.month, input.day, input.hour, input.minute] }
+    private var accountsForDST: Bool { input.accountsForDaylightSavingTime ?? true }
+    private var dstBinding: Binding<Bool> {
+        Binding(get: { accountsForDST }, set: {
+            input.accountsForDaylightSavingTime = $0
+            refreshTimeZone(preserveOffset: true)
+        })
+    }
     private var selectedCity: AtlasCity? { atlas.city(id: input.cityID) }
     private var selectedMatch: CivilTimeMatch? { matches.indices.contains(occurrence) ? matches[occurrence] : nil }
     private var monthNames: [String] {
@@ -78,6 +87,7 @@ struct ChartEditor: View {
                             Toggle(L10n.text("Часовой пояс автоматически", "Automatic time zone"), isOn: $automaticTimeZone)
                                 .disabled(input.timeZoneIdentifier == nil)
                             if automaticTimeZone {
+                                Toggle(L10n.text("Учитывать летнее время", "Account for daylight saving"), isOn: dstBinding)
                                 Text(input.timeZoneIdentifier ?? "").font(.caption).foregroundStyle(.secondary)
                                 if matches.count > 1 {
                                     Text(L10n.text("В этот день часы переводились назад. Укажите, какое вхождение времени имеется в виду.", "Clocks moved back on this date. Choose which occurrence of this time you mean.")).font(.caption).foregroundStyle(.orange)
@@ -96,7 +106,7 @@ struct ChartEditor: View {
                                 TextField(L10n.text("Смещение UTC, часы", "UTC offset, hours"), value: $input.utcOffset, format: .number.precision(.fractionLength(0...4)))
                                 Text(L10n.text("Укажите смещение, действовавшее на дату карты, включая летнее время.", "Enter the offset in effect on the chart date, including daylight saving time.")).font(.caption).foregroundStyle(.secondary)
                             }
-                            Text(L10n.text("При выборе города учитываются исторические правила часового пояса из macOS. Для старых дат проверьте местные исторические сведения.", "City selection uses historical time-zone rules from macOS. For older dates, check local historical records.")).font(.caption2).foregroundStyle(.secondary)
+                            Text(L10n.text("Правила часового пояса берутся из macOS на дату карты. Если отключить летнее время, используется стандартное смещение той эпохи.", "Time-zone rules come from macOS for the chart date. Disabling daylight saving uses the standard offset for that period.")).font(.caption2).foregroundStyle(.secondary)
                         }.padding(8).textFieldStyle(.roundedBorder)
                     }
                     GroupBox(L10n.text("Расчёт", "Calculation")) {
@@ -189,6 +199,7 @@ struct ChartEditor: View {
         if model.creatingChart {
             let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: Date())
             title = L10n.text("Новая карта", "New chart")
+            input.accountsForDaylightSavingTime = defaultAccountsForDST
             input.year = parts.year ?? 2000; input.month = parts.month ?? 1; input.day = parts.day ?? 1
             input.hour = parts.hour ?? 12; input.minute = parts.minute ?? 0
             // Preserve an explicitly selected city, but never associate the
@@ -202,6 +213,7 @@ struct ChartEditor: View {
     private func refreshTimeZone(preserveOffset: Bool = false) {
         let savedOffset = input.utcOffset
         resolvedCivilFields = civilFields; resolvedAutomaticTimeZone = automaticTimeZone
+        resolvedAccountsForDST = accountsForDST
         validationError = nil; timeZoneError = nil; occurrence = -1; matches = []
         guard automaticTimeZone else { return }
         guard let zone = input.timeZoneIdentifier else {
@@ -237,7 +249,7 @@ struct ChartEditor: View {
         do {
             // A number field can commit immediately before the Apply action;
             // validate against the current civil fields, never a cached match.
-            if automaticTimeZone && civilFields != resolvedCivilFields { refreshTimeZone() }
+            if automaticTimeZone && (civilFields != resolvedCivilFields || !resolvedAutomaticTimeZone || accountsForDST != resolvedAccountsForDST) { refreshTimeZone() }
             if automaticTimeZone {
                 guard let match = selectedMatch, timeZoneError == nil else {
                     validationError = timeZoneError ?? L10n.text("Выберите вхождение местного времени.", "Choose the occurrence of local time.")
@@ -246,6 +258,7 @@ struct ChartEditor: View {
                 input.utcOffset = match.utcOffset
             }
             input.usesAutomaticTimeZone = automaticTimeZone
+            input.accountsForDaylightSavingTime = accountsForDST
             try input.validate()
             let chart = SavedChart(title: title.isEmpty ? L10n.text("Без названия", "Untitled") : title, place: place, input: input)
             try model.commitEditorChart(chart, secondary: secondary, loadedChartID: loadedChartID)

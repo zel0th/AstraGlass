@@ -64,7 +64,7 @@ int main(int argc, char **argv) {
   }
   printf("],\"houseCusps\":[");
   for (int i = 1; i <= 12; ++i) printf("%s%.10f", i > 1 ? "," : "", chouse[i]);
-  printf("],\"aspects\":["); comma = false;
+  printf("],\"ascendant\":%.10f,\"midheaven\":%.10f,\"aspects\":[", is.Asc, is.MC); comma = false;
   for (int y = 0; y <= is.nObj; ++y) if (!FIgnore(y))
     for (int x = 0; x < y; ++x) if (!FIgnore(x) && grid->n[x][y]) {
       if (comma) printf(","); comma = true;

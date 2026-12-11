@@ -131,16 +131,27 @@ public enum CivilTimeResolver {
         guard let wall = utcCalendar.date(from: components), sameCivilTime(wall, input: input, calendar: utcCalendar) else { throw CivilTimeError.invalidDate }
         var localCalendar = Calendar(identifier: .gregorian)
         localCalendar.timeZone = zone
-        // Both sides of DST, date-line and historical offset transitions fall
-        // within this four-day window. Every offset is validated by roundtrip.
-        let offsets = Set(stride(from: -48, through: 48, by: 3).map { zone.secondsFromGMT(for: wall.addingTimeInterval(Double($0) * 3600)) })
+        let includeDST = input.accountsForDaylightSavingTime ?? true
+        func effectiveOffset(at instant: Date) -> Int {
+            let utcOffset = zone.secondsFromGMT(for: instant)
+            if includeDST { return utcOffset }
+            return utcOffset - Int(zone.daylightSavingTimeOffset(for: instant).rounded())
+        }
+        // Sample both sides of seasonal and civil base-offset transitions.
+        // Validate candidates by roundtrip. Standard-time mode deliberately
+        // ignores seasonal gaps/folds, but keeps real changes to the base offset.
+        let offsets = Set(stride(from: -48, through: 48, by: 3).map {
+            effectiveOffset(at: wall.addingTimeInterval(Double($0) * 3600))
+        })
         let results = offsets.compactMap { offset -> CivilTimeMatch? in
             let candidate = wall.addingTimeInterval(-Double(offset))
-            guard zone.secondsFromGMT(for: candidate) == offset,
-                  sameCivilTime(candidate, input: input, calendar: localCalendar) else { return nil }
+            guard effectiveOffset(at: candidate) == offset else { return nil }
+            if includeDST {
+                guard sameCivilTime(candidate, input: input, calendar: localCalendar) else { return nil }
+            }
             return CivilTimeMatch(date: candidate, utcOffset: Double(offset) / 3600,
-                                  isDaylightSavingTime: zone.isDaylightSavingTime(for: candidate),
-                                  abbreviation: zone.abbreviation(for: candidate) ?? timeZoneIdentifier)
+                                  isDaylightSavingTime: includeDST && zone.isDaylightSavingTime(for: candidate),
+                                  abbreviation: includeDST ? (zone.abbreviation(for: candidate) ?? timeZoneIdentifier) : timeZoneIdentifier)
         }.sorted { $0.date < $1.date }
         guard !results.isEmpty else { throw CivilTimeError.nonexistentTime }
         return results

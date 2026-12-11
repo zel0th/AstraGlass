@@ -8,7 +8,7 @@ public struct ChartPreferences: Codable, Equatable, Sendable {
         self.enabledObjects = enabledObjects; self.enabledAspects = enabledAspects
     }
     public static let defaults = ChartPreferences()
-    public static let objectIDs = Array(1...21) + [74] // Charon = 74.
+    public static let objectIDs = Array(1...21)
     public static let supportedObjectIDs = objectIDs
     public static let majorAspectIDs = Set(1...5)
     public static let minorAspectIDs = Set(6...24)
@@ -33,7 +33,7 @@ public struct ChartPreferences: Codable, Equatable, Sendable {
         let options = normalized
         let objects = keepPrincipalPlanets ? options.enabledObjects.union(1...10) : options.enabledObjects
         let ids = objects.sorted().map(String.init)
-        var result = objects.contains(74) ? ["=u8"] : ["_u8"]
+        var result = ["_u8"]
         result += ["-R0"] + ids + ["-RT0"] + ids
         result += ["-RA0"] + options.enabledAspects.sorted().map(String.init)
         return result
@@ -43,6 +43,6 @@ public struct ChartPreferences: Codable, Equatable, Sendable {
         return ChartSnapshot(engine:snapshot.engine, julianDay:snapshot.julianDay,
             positions:snapshot.positions.filter { options.enabledObjects.contains($0.id) }, houseCusps:snapshot.houseCusps,
             aspects:snapshot.aspects.filter { options.enabledObjects.contains($0.first) && options.enabledObjects.contains($0.second) && options.enabledAspects.contains($0.kind) },
-            unavailableObjects:snapshot.unavailableObjects.filter { options.enabledObjects.contains($0) }, rawReport:snapshot.rawReport)
+            unavailableObjects:snapshot.unavailableObjects.filter { options.enabledObjects.contains($0) }, rawReport:snapshot.rawReport, ascendant:snapshot.ascendant, midheaven:snapshot.midheaven)
     }
 }

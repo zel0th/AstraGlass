@@ -6,8 +6,9 @@ struct CityAtlasTests {
         if !condition() { throw NSError(domain: "CityAtlasTests", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) }
     }
     static func offset(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 12, _ minute: Int = 0,
-                       zone: String) throws -> [CivilTimeMatch] {
-        try CivilTimeResolver.matches(ChartInput(year: year, month: month, day: day, hour: hour, minute: minute), timeZoneIdentifier: zone)
+                       zone: String, includeDST: Bool? = nil) throws -> [CivilTimeMatch] {
+        try CivilTimeResolver.matches(ChartInput(year: year, month: month, day: day, hour: hour, minute: minute,
+                                                  accountsForDaylightSavingTime: includeDST), timeZoneIdentifier: zone)
     }
     static func main() throws {
         let root = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : FileManager.default.currentDirectoryPath
@@ -36,6 +37,24 @@ struct CityAtlasTests {
         try require(moscow2012.utcOffset == 4, "Moscow 2012 permanent UTC+4")
         let modernMoscow = try offset(2020, 7, 1, zone: "Europe/Moscow").first!
         try require(modernMoscow.utcOffset == 3, "Moscow modern UTC+3")
+        let sovietWinter = try offset(1985, 1, 26, zone: "Europe/Moscow").first!
+        let sovietSummer = try offset(1985, 7, 1, zone: "Europe/Moscow").first!
+        try require(sovietWinter.utcOffset == 3 && !sovietWinter.isDaylightSavingTime &&
+                    sovietSummer.utcOffset == 4 && sovietSummer.isDaylightSavingTime, "1985 Moscow winter and summer use different UTC offsets")
+        let sovietStandard = try offset(1985, 7, 1, zone: "Europe/Moscow", includeDST: false).first!
+        try require(sovietStandard.utcOffset == 3 && !sovietStandard.isDaylightSavingTime &&
+                    sovietStandard.date.timeIntervalSince(sovietSummer.date) == 3600, "Ignoring DST uses the historical base offset")
+        let currentStandard = try offset(2020, 7, 1, zone: "Europe/Moscow", includeDST: false).first!
+        let russia2012Standard = try offset(2012, 1, 1, zone: "Europe/Moscow", includeDST: false).first!
+        try require(currentStandard.utcOffset == 3 && russia2012Standard.utcOffset == 4, "Ignoring DST keeps permanent changes to the base offsets")
+        let politicalFold = try offset(2014, 10, 26, 1, 30, zone: "Europe/Moscow", includeDST: false)
+        try require(politicalFold.map(\.utcOffset) == [4, 3], "Ignoring DST keeps non-seasonal folds")
+        let standardFold = try offset(2020, 11, 1, 1, 30, zone: "America/New_York", includeDST: false)
+        let standardGap = try offset(2020, 3, 8, 2, 30, zone: "America/New_York", includeDST: false)
+        try require(standardFold.map(\.utcOffset) == [-5] && standardGap.map(\.utcOffset) == [-5], "Ignoring DST removes seasonal gaps and folds")
+        let halfHourDST = try offset(2020, 1, 1, zone: "Australia/Lord_Howe").first!
+        let halfHourStandard = try offset(2020, 1, 1, zone: "Australia/Lord_Howe", includeDST: false).first!
+        try require(halfHourDST.utcOffset == 11 && halfHourStandard.utcOffset == 10.5, "Supports non-hour DST")
         let fold = try offset(2020, 11, 1, 1, 30, zone: "America/New_York")
         try require(fold.count == 2 && fold.map(\.utcOffset) == [-4, -5], "Fall-back exposes both occurrences")
         try require(fold[1].date.timeIntervalSince(fold[0].date) == 3600, "Fold instant separation")
@@ -56,14 +75,21 @@ struct CityAtlasTests {
         let restoredMatches = try CivilTimeResolver.matches(restored, timeZoneIdentifier: restored.timeZoneIdentifier!)
         try require(restored.usesAutomaticTimeZone == true && restoredMatches.firstIndex { $0.utcOffset == restored.utcOffset } == 1,
                     "Saved fold preserves explicitly chosen second occurrence")
+        var standardSaved = savedFold
+        standardSaved.accountsForDaylightSavingTime = false
+        let restoredStandard = try JSONDecoder().decode(ChartInput.self, from: JSONEncoder().encode(standardSaved))
+        let restoredStandardMatches = try CivilTimeResolver.matches(restoredStandard, timeZoneIdentifier: restoredStandard.timeZoneIdentifier!)
+        try require(restoredStandard.accountsForDaylightSavingTime == false && restoredStandardMatches.count == 1 &&
+                    restoredStandardMatches[0].utcOffset == restoredStandard.utcOffset, "Persist explicit DST policy and resolved offset")
         let oldJSON = "{\"year\":2000,\"month\":1,\"day\":1,\"hour\":12,\"minute\":0,\"utcOffset\":3,\"longitude\":37.6173,\"latitude\":55.7558,\"houseSystem\":0,\"sidereal\":false}"
         let legacy = try JSONDecoder().decode(ChartInput.self, from: Data(oldJSON.utf8))
-        try require(legacy.timeZoneIdentifier == nil && legacy.cityID == nil && legacy.usesAutomaticTimeZone == nil,
+        try require(legacy.timeZoneIdentifier == nil && legacy.cityID == nil && legacy.usesAutomaticTimeZone == nil &&
+                    legacy.accountsForDaylightSavingTime == nil,
                     "Older charts remain manual and decode without location metadata")
         let kathmandu = try offset(2020, 1, 1, zone: "Asia/Kathmandu").first!
         try require(kathmandu.utcOffset == 5.75 && kathmandu.offsetLabel == "UTC+05:45", "Quarter-hour offset")
         let oldMoscow = try offset(1900, 1, 1, zone: "Europe/Moscow").first!
         try require(abs(oldMoscow.utcOffset * 3600 - 9017) < 0.001, "Historical second-level offset retained")
-        print("{\"suite\":\"city-atlas\",\"passed\":27,\"atlasCities\":\(atlas.cities.count)}")
+        print("{\"suite\":\"city-atlas\",\"passed\":34,\"atlasCities\":\(atlas.cities.count)}")
     }
 }

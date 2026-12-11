@@ -5,6 +5,8 @@ struct SettingsView: View {
     @AppStorage("appearance") private var appearance = "system"
     @AppStorage("appLanguage") private var appLanguage = "system"
 
+    @AppStorage("defaultAccountsForDaylightSavingTime") private var defaultAccountsForDST = true
+
     var body: some View {
         TabView {
             general.tabItem { Label(L10n.text("Основные", "General"), systemImage: "gearshape") }
@@ -36,6 +38,14 @@ struct SettingsView: View {
                 }
             }
             Divider()
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle(L10n.text("Учитывать переходы на летнее и зимнее время", "Account for daylight-saving transitions"),
+                       isOn: $defaultAccountsForDST)
+                Text(L10n.text("По умолчанию для новых карт с автоматическим часовым поясом. Используются правила города на дату карты.",
+                               "Default for new charts with an automatic time zone. Uses the city’s rules on the chart date."))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
             VStack(alignment: .leading, spacing: 12) {
                 Text(L10n.text("Библиотека трактовок", "Interpretation library")).font(.headline)
                 Button(L10n.text("Подключить тексты…", "Connect texts…")) { model.importLibrary() }
@@ -60,14 +70,14 @@ struct SettingsView: View {
                 ForEach(ChartPreferences.objectIDs, id: \.self) { id in
                     Toggle(isOn: objectBinding(id)) {
                         HStack(spacing: 8) {
-                            Text(AstroStyle.glyph(id)).font(AstroStyle.symbolFont(size: 20)).lineLimit(1).minimumScaleFactor(0.65).frame(width: 28).foregroundStyle(AstroStyle.objectColor(id))
+                            Text(AstroStyle.glyph(id)).font(AstroStyle.symbolFont(size: 26)).lineLimit(1).frame(width: 34, height: 28).foregroundStyle(AstroStyle.objectColor(id))
                             Text(AstroStyle.name(id))
                         }
                     }.toggleStyle(.checkbox)
                 }
             }
             Divider()
-            Text(L10n.text("Харон, Хирон и некоторые малые тела требуют дополнительных файлов эфемерид. Если данных нет, объект отмечается как недоступный и не получает вымышленного положения.", "Charon, Chiron and some minor bodies require additional ephemeris files. Objects without data are marked unavailable and are not assigned an estimated position."))
+            Text(L10n.text("Эфемериды Хирона встроены для 1800–2399 годов. Если данных нет, объект отмечается как недоступный и не получает вымышленного положения.", "Chiron ephemeris files for 1800–2399 are built in. Objects without data are marked unavailable and are not assigned an estimated position."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Button(L10n.text("Основные планеты и узлы", "Main planets and lunar nodes")) {

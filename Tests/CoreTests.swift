@@ -55,7 +55,7 @@ private func distance(_ a: Double, _ b: Double) -> Double {
         let extraObjects = try await engine.calculate(j2000, preferences: selected)
         try require(Set(extraObjects.positions.map(\.id)).isSubset(of: selected.enabledObjects), "Deselected planets leaked into result")
         try invariants(extraObjects)
-        try require(extraObjects.positions.contains { $0.id == 74 } || extraObjects.unavailableObjects.contains(74), "Charon must be calculated or explicitly unavailable")
+        try require(!selected.normalized.enabledObjects.contains(74) && !extraObjects.positions.contains { $0.id == 74 } && !extraObjects.unavailableObjects.contains(74), "Old Charon preferences are removed")
         for kind in 1...24 {
             selected = ChartPreferences(enabledObjects: Set(1...10), enabledAspects: [kind])
             let singleKind = try await engine.calculate(j2000, preferences: selected)
@@ -66,7 +66,7 @@ private func distance(_ a: Double, _ b: Double) -> Double {
         let noObjects = try await engine.calculate(j2000, preferences: ChartPreferences(enabledObjects: [], enabledAspects: []))
         try require(noObjects.positions.isEmpty && noObjects.aspects.isEmpty && noObjects.houseCusps.count == 12,
                     "Empty object selection retains houses without invented objects")
-        checked("Object choices, both nodes, honest Charon availability, and each of 24 aspect switches")
+        checked("Object choices, both nodes, retired Charon setting, and each of 24 aspect switches")
 
         let selectedReport = try await engine.relationship(j2000, secondary: j2000, preferences: .defaults)
         try require(selectedReport.count > 50, "Synastry must use the configured engine and selected objects")

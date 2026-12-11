@@ -8,7 +8,7 @@ typealias StoredState<Value> = SwiftUI.State<Value>
 enum AstroStyle {
     static let accent = Color(red: 0.45, green: 0.37, blue: 0.83)
     static var planetNames: [String] { [L10n.text("Земля"), L10n.text("Солнце"), L10n.text("Луна"), L10n.text("Меркурий"), L10n.text("Венера"), L10n.text("Марс"), L10n.text("Юпитер"), L10n.text("Сатурн"), L10n.text("Уран"), L10n.text("Нептун"), L10n.text("Плутон"), L10n.text("Хирон"), L10n.text("Церера"), L10n.text("Паллада"), L10n.text("Юнона"), L10n.text("Веста"), L10n.text("Северный узел"), L10n.text("Южный узел"), L10n.text("Лилит"), L10n.text("Фортуна"), L10n.text("Вертекс"), L10n.text("Восточная точка")] }
-    static let planetGlyphs = ["♁", "☉", "☽", "☿", "♀", "♂", "♃", "♄", "♅", "♆", "⯓", "⚷", "⚳", "⚴", "⚵", "⚶", "☊", "☋", "⚸", "⊗", "Vx", "EP"]
+    static let planetGlyphs = ["♁", "☉", "☽", "☿", "♀", "♂", "♃", "♄", "♅", "♆", "⯓", "⚷", "⚳", "⚴", "⚵", "⚶", "☊", "☋", "⚸", "⊗", "\u{E001}", "\u{E002}"]
     static var signNames: [String] { [L10n.text("Овен"), L10n.text("Телец"), L10n.text("Близнецы"), L10n.text("Рак"), L10n.text("Лев"), L10n.text("Дева"), L10n.text("Весы"), L10n.text("Скорпион"), L10n.text("Стрелец"), L10n.text("Козерог"), L10n.text("Водолей"), L10n.text("Рыбы")] }
     static let signGlyphs = ["♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"]
     static let elementColors: [Color] = [.orange, .green, .cyan, .indigo]
@@ -16,22 +16,20 @@ enum AstroStyle {
     /// Selection never replaces the object's characteristic color.
     static func objectColor(_ id: Int) -> Color {
         switch id {
-        case 1, 5, 10, 74: return .red // Sun, Mars, Pluto, Charon
+        case 1, 5, 10: return .red    // Sun, Mars, Pluto
         case 2, 9: return .blue       // Moon, Neptune
         case 3, 8, 21: return .cyan   // Mercury, Uranus, East Point
         case 0, 4, 12: return .green  // Earth, Venus, Ceres
         case 6, 15, 19: return .orange // Jupiter, Vesta, Fortune
         case 7: return Color(red: 0.72, green: 0.53, blue: 0.25) // Saturn: ochre
         case 11, 13: return .teal     // Chiron, Pallas
-        case 14, 16, 18, 20: return .purple // Juno, North Node, Lilith, Vertex
-        case 17: return .pink        // South Node
+        case 14, 18, 20: return .purple // Juno, Lilith, Vertex
+        case 16, 17: return Color(red: 0, green: 127.0 / 255, blue: 127.0 / 255) // Astrolog DkCyan
         default: return .secondary
         }
     }
-    static func name(_ id: Int) -> String { id == 74 ? L10n.text("Харон", "Charon") : planetNames.indices.contains(id) ? planetNames[id] : L10n.text("Объект \(id)", "Object \(id)") }
-    /// The bundled symbol font assigns Charon an app-specific orbit mark.
+    static func name(_ id: Int) -> String { planetNames.indices.contains(id) ? planetNames[id] : L10n.text("Объект \(id)", "Object \(id)") }
     static func glyph(_ id: Int) -> String {
-        if id == 74 { return "\u{E000}" }
         return planetGlyphs.indices.contains(id) ? planetGlyphs[id] : "\(id)"
     }
     private static let registeredSymbolFont: String = {

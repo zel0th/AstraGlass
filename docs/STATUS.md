@@ -1,6 +1,6 @@
 # AstraGlass — continuation checkpoint
 
-Updated: 11 December 2026 (Moscow). Published: **0.3.7**. In verification: **0.3.8**.
+Updated: 11 December 2026 (Moscow). Published: **0.3.8**. In verification: **0.3.9**.
 
 ## Repository and authorization
 - Continue this repository, not the old AstrologMac project.
@@ -18,7 +18,14 @@ Updated: 11 December 2026 (Moscow). Published: **0.3.7**. In verification: **0.3
 - Txt3 remains retired: hidden from settings, excluded by build whitelist and package validators; original kept only in PrivateCorpus.
 - Responsive ChartDashboardLayout, proportional glyph scaling, bottom summary strip; inspector default 800, resizable 360–1200.
 
-## 0.3.8 candidate
+## 0.3.9
+- Real ASC–DSC and MC–IC axes use engine angles, not house cusps. A blue dotted line replaces each conjunction badge; the aspect remains selectable.
+- Enlarged natal glyphs and house numbers to similar visual size. Both lunar nodes use Astrolog Dark Cyan. Added bundled Vertex and East Point icons and retired Charon.
+- Bundled Swiss Ephemeris asteroid data for 1800–2399; Chiron only appears with data and when enabled.
+- New charts default to historical DST; existing charts preserve their offsets and automatic timezone behavior. Each chart can override only the seasonal component.
+- macOS release workflow runs the real-engine, placement, font, DST, workspace, PDF, and relocated package checks.
+
+## 0.3.8 changes
 - Natal wheel uses a single ordered row of smaller unboxed glyphs. Dense placements fan out from true positions while aspect vertices stay unchanged. Conjunction controls keep their size.
 - Removed dashboard heading and low-value hints; tighter summary yields more space to the wheel. The built-in font now contains an app-specific Charon mark.
 - A personal bundle preserves its corpus in Application Support for upgrades. Public builds remain corpus-free. The inspector can import the index or restore it from an older personal .app.

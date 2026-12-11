@@ -112,11 +112,6 @@ enum ChartWheelGeometry {
         return CGPoint(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius)
     }
 
-    static func midpoint(_ first: Double, _ second: Double) -> Double {
-        let delta = (second - first + 540).truncatingRemainder(dividingBy: 360) - 180
-        return first + delta / 2
-    }
-
     /// House sectors follow the actual cusps, including the sector crossing 0°.
     /// The central aspect field and outer zodiac band remain unfilled.
     static func houseSector(start: Double, end: Double, asc: Double, radius: CGFloat, center: CGPoint) -> Path {
@@ -136,30 +131,13 @@ enum ChartWheelGeometry {
         return path
     }
 
-    /// Every conjunction gets its own visible button even for identical
-    /// longitudes or a stellium. Keep badges inside the aspect field, away from
-    /// house numbers and planet labels; leaders retain the true position.
-    static func conjunctionMarkers(aspects: [ChartAspect], positions: [Int: PlanetPosition],
-                                   asc: Double, radius: CGFloat, center: CGPoint, secondaryPositions: [Int: PlanetPosition]? = nil) -> [String: CGPoint] {
-        var placed: [String: CGPoint] = [:]
-        let spacing = 28 * max(0.8, radius / 262)
-        for aspect in aspects.filter({ abs($0.angle) < 0.01 }).sorted(by: { $0.id < $1.id }) {
-            guard let first = positions[aspect.first], let second = (secondaryPositions ?? positions)[aspect.second] else { continue }
-            let middle = midpoint(first.longitude, second.longitude)
-            var candidates: [CGPoint] = []
-            for offset in stride(from: 0.0, through: 176, by: 8) {
-                for shift in offset == 0 ? [0] : [offset, -offset] {
-                    for lane in (secondaryPositions == nil ? [0.34, 0.24, 0.14] : [0.27, 0.17, 0.07]) {
-                        candidates.append(point(middle + shift, asc: asc, radius: radius * lane, center: center))
-                    }
-                }
-            }
-            let distance: (CGPoint) -> CGFloat = { candidate in
-                placed.values.map { hypot($0.x - candidate.x, $0.y - candidate.y) }.min() ?? .greatestFiniteMagnitude
-            }
-            placed[aspect.id] = candidates.first { distance($0) >= spacing }
-                ?? candidates.max { distance($0) < distance($1) }
-        }
-        return placed
+    /// Draw between the displayed glyphs, not nearly coincident longitude anchors.
+    /// Leave room for the symbols and keep a visible segment for close pairs.
+    static func conjunctionSegment(_ first: CGPoint, _ second: CGPoint, inset: CGFloat) -> (CGPoint, CGPoint) {
+        let dx = second.x - first.x, dy = second.y - first.y
+        let distance = hypot(dx, dy)
+        let fraction = distance > 0 ? min(0.30, inset / distance) : 0
+        return (CGPoint(x: first.x + dx * fraction, y: first.y + dy * fraction),
+                CGPoint(x: second.x - dx * fraction, y: second.y - dy * fraction))
     }
 }

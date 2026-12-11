@@ -33,7 +33,7 @@ struct ChartWheel: View {
         self.selectHouse = selectHouse; self.selectedHouse = selectedHouse
     }
 
-    private var asc: Double { snapshot.houseCusps.first ?? 0 }
+    private var asc: Double { snapshot.ascendant ?? snapshot.houseCusps.first ?? 0 }
     private var visiblePlanets: [PlanetPosition] { snapshot.positions }
     private var positionsByID: [Int: PlanetPosition] {
         Dictionary(snapshot.positions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -54,13 +54,11 @@ struct ChartWheel: View {
             let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
             let diameter = min(geometry.size.width, geometry.size.height)
             let radius = max(1, diameter * 0.452)
-            let labelScale = max(0.8, radius / 262)
             let markers = ChartWheelGeometry.planetMarkers(positions: visiblePlanets, asc: asc, radius: radius, center: center, comparison: isComparison)
             let secondaryMarkers = ChartWheelGeometry.planetMarkers(positions: secondarySnapshot?.positions ?? [], asc: asc, radius: radius, center: center, secondary: true, comparison: isComparison)
-            let conjunctions = ChartWheelGeometry.conjunctionMarkers(aspects: visibleAspects, positions: positionsByID, asc: asc, radius: radius, center: center, secondaryPositions: secondaryPositions)
             ZStack {
                 Canvas { context, _ in
-                    drawWheel(context: &context, center: center, radius: radius, markers: markers, secondaryMarkers: secondaryMarkers, conjunctions: conjunctions)
+                    drawWheel(context: &context, center: center, radius: radius, markers: markers, secondaryMarkers: secondaryMarkers)
                 }.allowsHitTesting(false).accessibilityHidden(true)
 
                 // Reuse the painted annulus for hit testing. Later layers keep
@@ -84,8 +82,8 @@ struct ChartWheel: View {
 
                 // A generous transparent corridor follows each real aspect line.
                 // Its button is also independently reachable with accessibility.
-                ForEach(visibleAspects.filter { abs($0.angle) >= 0.01 }) { aspect in
-                    if let pair = aspectEndpoints(aspect, radius: radius, center: center) {
+                ForEach(visibleAspects) { aspect in
+                    if let pair = aspectEndpoints(aspect, radius: radius, center: center, markers: markers, secondaryMarkers: secondaryMarkers) {
                         let frame = segmentFrame(pair.0, pair.1)
                         let start = CGPoint(x: pair.0.x - frame.minX, y: pair.0.y - frame.minY)
                         let end = CGPoint(x: pair.1.x - frame.minX, y: pair.1.y - frame.minY)
@@ -100,24 +98,6 @@ struct ChartWheel: View {
                         .help(aspectDescription(aspect))
                         .accessibilityLabel(aspectDescription(aspect))
                         .accessibilityHint(L10n.text("Открыть трактовку аспекта", "Open the aspect interpretation"))
-                    }
-                }
-
-                ForEach(visibleAspects.filter { abs($0.angle) < 0.01 }) { aspect in
-                    if let location = conjunctions[aspect.id] {
-                        Button { selectAspect(aspect) } label: {
-                            Text(AstroStyle.aspectGlyph(aspect.angle))
-                                .font(AstroStyle.symbolFont(size: 17 * labelScale))
-                                .foregroundStyle(AstroStyle.aspectColor(aspect.angle))
-                                .frame(width: 24 * labelScale, height: 24 * labelScale)
-                                .background(.background, in: Circle())
-                                .background(AstroStyle.aspectColor(aspect.angle).opacity(0.12), in: Circle())
-                                .overlay(Circle().strokeBorder(AstroStyle.aspectColor(aspect.angle).opacity(selectedAspect?.id == aspect.id ? 1 : 0.45), lineWidth: selectedAspect?.id == aspect.id ? 2 : 1))
-                                .contentShape(Circle())
-                        }.buttonStyle(.plain).position(location)
-                            .help(aspectDescription(aspect))
-                            .accessibilityLabel(aspectDescription(aspect))
-                            .accessibilityHint(L10n.text("Открыть трактовку соединения", "Open the conjunction interpretation"))
                     }
                 }
 
@@ -137,9 +117,9 @@ struct ChartWheel: View {
                     .accessibilityHint(L10n.text("Открыть описание знака", "Open the zodiac sign description"))
                 }
 
-                planetButtons(visiblePlanets, markers: markers, labelScale: isComparison ? labelScale : ChartWheelGeometry.natalGlyphScale(radius), secondary: false)
+                planetButtons(visiblePlanets, markers: markers, labelScale: isComparison ? max(0.8, radius / 262) : ChartWheelGeometry.natalGlyphScale(radius), secondary: false)
                 if let secondarySnapshot {
-                    planetButtons(secondarySnapshot.positions, markers: secondaryMarkers, labelScale: isComparison ? labelScale : ChartWheelGeometry.natalGlyphScale(radius), secondary: true)
+                    planetButtons(secondarySnapshot.positions, markers: secondaryMarkers, labelScale: isComparison ? max(0.8, radius / 262) : ChartWheelGeometry.natalGlyphScale(radius), secondary: true)
                 }
             }
         }
@@ -147,7 +127,7 @@ struct ChartWheel: View {
         .accessibilityLabel(L10n.text("Зодиакальный круг", "Zodiac chart"))
     }
 
-    private func drawWheel(context: inout GraphicsContext, center: CGPoint, radius: CGFloat, markers: [Int: CGPoint], secondaryMarkers: [Int: CGPoint], conjunctions: [String: CGPoint]) {
+    private func drawWheel(context: inout GraphicsContext, center: CGPoint, radius: CGFloat, markers: [Int: CGPoint], secondaryMarkers: [Int: CGPoint]) {
         let labelScale = max(0.8, radius / 262)
         let ink = Color.primary.opacity(colorScheme == .dark ? 0.22 : 0.14)
         for (index, cusp) in snapshot.houseCusps.enumerated() {
@@ -164,6 +144,15 @@ struct ChartWheel: View {
         for scale in [1.0, ChartWheelGeometry.zodiacInner, ChartWheelGeometry.houseOuter, ChartWheelGeometry.houseInner] {
             let r = radius * scale
             context.stroke(Path(ellipseIn: CGRect(x: center.x-r, y: center.y-r, width: 2*r, height: 2*r)), with: .color(ink), lineWidth: scale == 1 ? 1.3 : 0.7)
+        }
+        // Real ASC/MC, independent of the house system. Keep axis ink
+        // quiet and under the aspect lines, as in the Astrolog wheel.
+        let mc = snapshot.midheaven ?? (snapshot.houseCusps.indices.contains(9) ? snapshot.houseCusps[9] : nil)
+        for longitude in [asc, mc].compactMap({ $0 }) {
+            var axis = Path()
+            axis.move(to: point(longitude, radius: radius, center: center))
+            axis.addLine(to: point(longitude + 180, radius: radius, center: center))
+            context.stroke(axis, with: .color(ink), lineWidth: 0.65)
         }
         // A separate 360-degree scale between the zodiac and houses.
         for degree in 0..<360 {
@@ -186,26 +175,21 @@ struct ChartWheel: View {
             context.stroke(path, with: .color(ink), lineWidth: index % 3 == 0 ? 1.3 : 0.7)
             let next = snapshot.houseCusps[(index + 1) % snapshot.houseCusps.count]
             let middle = ChartWheelGeometry.houseMidpoint(cusp, next)
-            context.draw(Text("\(index + 1)").font(.system(size: 10 * labelScale, weight: selectedHouse == index + 1 ? .bold : .regular)).foregroundStyle(selectedHouse == index + 1 ? AstroStyle.elementColors[index % 4] : .secondary), at: point(middle, radius: radius * ChartWheelGeometry.houseMiddle, center: center))
+            context.draw(Text("\(index + 1)").font(.system(size: 16 * (isComparison ? labelScale : ChartWheelGeometry.natalGlyphScale(radius)), weight: selectedHouse == index + 1 ? .bold : .regular)).foregroundStyle(selectedHouse == index + 1 ? AstroStyle.elementColors[index % 4] : .secondary), at: point(middle, radius: radius * ChartWheelGeometry.houseMiddle, center: center))
         }
         for aspect in visibleAspects {
-            guard let pair = aspectEndpoints(aspect, radius: radius, center: center) else { continue }
+            guard let pair = aspectEndpoints(aspect, radius: radius, center: center, markers: markers, secondaryMarkers: secondaryMarkers) else { continue }
             let selected = selectedAspect?.id == aspect.id
             let highlighted = selected || (selectedPlanet == 0 && selectedSecondaryPlanet == nil) || aspect.first == selectedPlanet
                 || (isComparison ? aspect.second == selectedSecondaryPlanet : aspect.second == selectedPlanet)
             var path = Path(); path.move(to: pair.0); path.addLine(to: pair.1)
-            if let badge = conjunctions[aspect.id], let first = positionsByID[aspect.first], let second = (secondaryPositions ?? positionsByID)[aspect.second] {
-                path.move(to: point(ChartWheelGeometry.midpoint(first.longitude, second.longitude), radius: radius * aspectRadius, center: center))
-                path.addLine(to: badge)
-            }
             let opacity = selected ? 1.0 : isComparison && selectedPlanet == 0 && selectedSecondaryPlanet == nil ? (selectedAspect == nil ? 0.38 : 0.16) : highlighted ? 0.65 : 0.20
-            context.stroke(path, with: .color(AstroStyle.aspectColor(aspect.angle).opacity(opacity)), style: StrokeStyle(lineWidth: selected ? 2.8 : highlighted ? 1.3 : 0.8, dash: Int(aspect.angle) == 180 ? [4, 3] : []))
+            context.stroke(path, with: .color(AstroStyle.aspectColor(aspect.angle).opacity(opacity)), style: StrokeStyle(lineWidth: selected ? 2.8 : highlighted ? 1.3 : 0.8, lineCap: abs(aspect.angle) < 0.01 ? .round : .butt, dash: abs(aspect.angle) < 0.01 ? [2, 3] : Int(aspect.angle) == 180 ? [4, 3] : []))
         }
         for (label, longitude) in [("ASC", asc), ("DSC", asc + 180)] {
             context.draw(Text(label).font(.system(size: 9 * labelScale, weight: .bold)).foregroundStyle(AstroStyle.accent), at: point(longitude, radius: radius + 15 * labelScale, center: center))
         }
-        if snapshot.houseCusps.indices.contains(9) {
-            let mc = snapshot.houseCusps[9]
+        if let mc {
             for (label, longitude) in [("MC", mc), ("IC", mc + 180)] {
                 context.draw(Text(label).font(.system(size: 9 * labelScale, weight: .bold)).foregroundStyle(AstroStyle.accent), at: point(longitude, radius: radius + 13 * labelScale, center: center))
             }
@@ -244,7 +228,7 @@ struct ChartWheel: View {
             let selected = secondary ? selectedSecondaryPlanet == planet.id : selectedPlanet == planet.id
             Button { if secondary { selectSecondary(planet.id) } else { select(planet.id) } } label: {
                 Text(AstroStyle.glyph(planet.id))
-                    .font(AstroStyle.symbolFont(size: (isComparison ? 16 : 16.5) * labelScale))
+                    .font(AstroStyle.symbolFont(size: (isComparison ? 16 : 18) * labelScale))
                     .overlay(alignment: .bottomTrailing) {
                         if planet.isRetrograde {
                             Text("℞")
@@ -266,7 +250,14 @@ struct ChartWheel: View {
         }
     }
 
-    private func aspectEndpoints(_ aspect: ChartAspect, radius: CGFloat, center: CGPoint) -> (CGPoint, CGPoint)? {
+    private func aspectEndpoints(_ aspect: ChartAspect, radius: CGFloat, center: CGPoint,
+                                 markers: [Int: CGPoint], secondaryMarkers: [Int: CGPoint]) -> (CGPoint, CGPoint)? {
+        if abs(aspect.angle) < 0.01 {
+            guard let from = markers[aspect.first],
+                  let to = (isComparison ? secondaryMarkers : markers)[aspect.second] else { return nil }
+            let scale = isComparison ? max(0.8, radius / 262) : ChartWheelGeometry.natalGlyphScale(radius)
+            return ChartWheelGeometry.conjunctionSegment(from, to, inset: 9 * scale)
+        }
         guard let first = positionsByID[aspect.first], let second = (secondaryPositions ?? positionsByID)[aspect.second] else { return nil }
         return (point(first.longitude, radius: radius * aspectRadius, center: center), point(second.longitude, radius: radius * aspectRadius, center: center))
     }

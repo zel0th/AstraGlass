@@ -29,11 +29,11 @@ def execute(args, graphics=False):
 
 def preferences(objects, aspects, keep_principal=False):
     ids = sorted(set(objects) | (set(range(1,11)) if keep_principal else set()))
-    return (['=u8' if 74 in ids else '_u8', '-R0', *map(str,ids),
+    return (['_u8', '-R0', *map(str,ids),
              '-RT0', *map(str,ids), '-RA0', *map(str, sorted(aspects))])
 
-def chart(objects, aspects):
-    raw = execute(['--json', *BASE, *preferences(objects, aspects, True)])
+def chart(objects, aspects, system=0, base=BASE):
+    raw = execute(['--json', *base, '-c', str(system), *preferences(objects, aspects, True)])
     return json.loads(raw[raw.index('{'):raw.rindex('}')+1])
 
 def angular_distance(a, b):
@@ -50,7 +50,7 @@ def invariant(c):
         a = by_id[aspect['first']]['longitude']; b = by_id[aspect['second']]['longitude']
         assert abs(abs(angular_distance(a,b)-aspect['angle'])-abs(aspect['orb'])) < 1e-6
 
-selection = list(range(1,22)) + [74]
+selection = list(range(1,22))
 all_aspects = list(range(1,25))
 c = chart(selection, all_aspects)
 invariant(c)
@@ -58,8 +58,24 @@ by_id = {p['id']:p for p in c['positions']}
 assert 16 in by_id and 17 in by_id
 assert abs(angular_distance(by_id[16]['longitude'],by_id[17]['longitude'])-180) < 1e-7
 CHECKS.append('Both lunar nodes are available and exactly opposite')
-assert 74 in by_id or 74 in c['unavailableObjects']
-CHECKS.append('Charon either has ephemeris data or is explicitly unavailable; no fabricated point')
+assert abs(angular_distance(by_id[11]['longitude'], 251.6176269723)) < 1e-4
+assert 11 not in c['unavailableObjects']
+historical = chart([11], [1, 2, 3], base=BASE[:1] + ['7', '1', '1985', '12:00', '0', '-4'] + BASE[7:])
+invariant(historical)
+positions = {p['id']: p for p in historical['positions']}
+assert math.isfinite(positions[11]['longitude']) and positions[11]['longitude'] != 0
+outside = chart([11], [1, 2, 3], base=BASE[:3] + ['1750'] + BASE[4:])
+invariant(outside)
+assert 11 in outside['unavailableObjects'] and all(p['id'] != 11 for p in outside['positions'])
+assert not any(p['id'] == 11 for p in chart([16], [1])['positions'])
+CHECKS.append('Chiron resolves in 1985 and 2000, remains unavailable without matching data, and obeys preferences')
+assert 74 not in by_id and 74 not in c['unavailableObjects']
+whole = chart(selection, all_aspects, system=14)
+for key in ('ascendant', 'midheaven'):
+    assert math.isfinite(c[key]) and 0 <= c[key] < 360
+    assert abs(c[key] - whole[key]) < 1e-8, (key, c, whole)
+assert abs(whole['houseCusps'][0] - whole['ascendant']) > .1
+CHECKS.append('Retired Charon and real ASC/MC independent of whole-sign cusps')
 for kind in all_aspects:
     single = chart(selection, [kind]); invariant(single)
     assert all(a['kind']==kind for a in single['aspects'])

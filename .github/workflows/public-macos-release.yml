@@ -1,7 +1,7 @@
 name: AstraGlass public macOS build
 on:
   push:
-    branches: [main, 'release/0.3.8']
+    branches: [main, 'release/0.3.9']
   workflow_dispatch:
 
 permissions:
@@ -28,6 +28,7 @@ jobs:
           test ! -f Resources/interpretations.json
           python3 scripts/check-localizations.py
           bash scripts/test.sh
+          python3 scripts/test-engine-preferences.py
           bash scripts/test-resources.sh
           bash scripts/test-workspace.sh
           bash scripts/test-pdf.sh
@@ -65,19 +66,19 @@ jobs:
         with:
           name: astraglass-public
           path: dist
-      - name: Publish new 0.3.8 release only
+      - name: Publish new 0.3.9 release only
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          grep -A1 'CFBundleShortVersionString' Resources/Info.plist | grep -q '<string>0\.3\.8</string>'
-          if gh release view v0.3.8 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          grep -A1 'CFBundleShortVersionString' Resources/Info.plist | grep -q '<string>0\.3\.9</string>'
+          if gh release view v0.3.9 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo 'Release exists; no files or tags changed.'
             exit 0
           fi
-          if git ls-remote --exit-code origin refs/tags/v0.3.8 >/dev/null; then
+          if git ls-remote --exit-code origin refs/tags/v0.3.9 >/dev/null; then
             echo 'Tag exists without a release; refusing to publish without review.'
             exit 1
           fi
           (cd dist && shasum -a 256 -c SHA256SUMS)
-          gh release create v0.3.8 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'AstraGlass 0.3.8' --notes-file docs/RELEASE-0.3.8.md dist/*.dmg dist/*.zip dist/SHA256SUMS
+          gh release create v0.3.9 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'AstraGlass 0.3.9' --notes-file docs/RELEASE-0.3.9.md dist/*.dmg dist/*.zip dist/SHA256SUMS

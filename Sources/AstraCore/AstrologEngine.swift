@@ -11,7 +11,7 @@ public struct ChartInput: Codable, Hashable, Sendable {
     public var day: Int
     public var hour: Int
     public var minute: Int
-    /// Local civil time minus UTC, including the daylight-saving offset.
+    /// Local civil time minus UTC, including the daylight-saving offset when enabled.
     public var utcOffset: Double
     /// Geographic longitude, east positive, in decimal degrees.
     public var longitude: Double
@@ -21,16 +21,20 @@ public struct ChartInput: Codable, Hashable, Sendable {
     public var timeZoneIdentifier: String?
     public var cityID: String?
     public var usesAutomaticTimeZone: Bool?
+    /// Automatic-zone policy. Missing in older charts, which included DST.
+    public var accountsForDaylightSavingTime: Bool?
 
     public init(year: Int = 2000, month: Int = 1, day: Int = 1, hour: Int = 12,
                 minute: Int = 0, utcOffset: Double = 3, longitude: Double = 37.6173,
                 latitude: Double = 55.7558, houseSystem: Int = 0, sidereal: Bool = false,
-                timeZoneIdentifier: String? = nil, cityID: String? = nil, usesAutomaticTimeZone: Bool? = nil) {
+                timeZoneIdentifier: String? = nil, cityID: String? = nil, usesAutomaticTimeZone: Bool? = nil,
+                accountsForDaylightSavingTime: Bool? = nil) {
         self.year = year; self.month = month; self.day = day; self.hour = hour
         self.minute = minute; self.utcOffset = utcOffset; self.longitude = longitude
         self.latitude = latitude; self.houseSystem = houseSystem; self.sidereal = sidereal
         self.timeZoneIdentifier = timeZoneIdentifier; self.cityID = cityID
         self.usesAutomaticTimeZone = usesAutomaticTimeZone
+        self.accountsForDaylightSavingTime = accountsForDaylightSavingTime
     }
 
     public var arguments: [String] {
@@ -92,6 +96,9 @@ public struct ChartSnapshot: Codable, Sendable {
     public let aspects: [ChartAspect]
     public let unavailableObjects: [Int]
     public var rawReport: String?
+    /// Real angles are distinct from cusps 1 and 10 in some house systems.
+    public var ascendant: Double? = nil
+    public var midheaven: Double? = nil
 }
 
 /// `first` always belongs to primary; `second` always belongs to secondary.
@@ -195,7 +202,8 @@ public actor AstrologEngine {
         let result = try JSONDecoder().decode(ChartSnapshot.self, from: data)
         guard result.positions.count >= 10, result.houseCusps.count == 12,
               result.positions.allSatisfy({ $0.longitude.isFinite && $0.latitude.isFinite && $0.speed.isFinite }),
-              result.houseCusps.allSatisfy(\.isFinite) else { throw AstrologError.invalidOutput }
+              result.houseCusps.allSatisfy(\.isFinite),
+              result.ascendant?.isFinite != false, result.midheaven?.isFinite != false else { throw AstrologError.invalidOutput }
         return preferences?.applying(to: result) ?? result
     }
 

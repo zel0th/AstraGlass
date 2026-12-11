@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Validate the installed bundle, including helper execution after relocation."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -15,9 +16,13 @@ assert not (resources / 'interpretations-txt3.json').exists(), 'Retired Txt3 cor
 assert helper.is_file() and os.access(helper, os.X_OK), 'Astrolog helper must be executable'
 assert os.access(app / 'Contents/MacOS/AstraGlass', os.X_OK), 'App must be executable'
 for name in ['Engine/atlas.as', 'Engine/timezone.as', 'Engine/astrolog.as',
+             'Engine/ephem/seas_18.se1', 'Engine/ephem/LICENSE-Swiss-Ephemeris.txt',
              'Fonts/AstraGlassAstrology.ttf', 'Fonts/LICENSE-Astronomicon.txt', 'Fonts/DejaVuSans.ttf', 'Fonts/LICENSE-DejaVu.txt',
              'en.lproj/Localizable.strings', 'ru.lproj/Localizable.strings']:
     assert (resources / name).is_file(), 'Missing resource: ' + name
+
+assert hashlib.sha256((resources / 'Engine/ephem/seas_18.se1').read_bytes()).hexdigest() == (
+    '911a60ed2d706049dab426c03ebc58978fbef20ffd22f9ad957daa2a721e7d89'), 'Bundled asteroid ephemeris changed'
 
 with tempfile.TemporaryDirectory(prefix='AstraGlass relocated ') as folder:
     relocated = Path(folder) / 'AstraGlass.app'
@@ -29,6 +34,16 @@ with tempfile.TemporaryDirectory(prefix='AstraGlass relocated ') as folder:
                             capture_output=True, text=True, timeout=20, check=True)
     chart = json.loads(result.stdout[result.stdout.index('{'):result.stdout.rindex('}') + 1])
     assert len(chart['positions']) >= 10 and len(chart['houseCusps']) == 12
+    # Run the same way as the Swift app: use the bundle Engine directory as
+    # cwd with relative Swiss Ephemeris paths, even after relocation.
+    engine_resources = relocated / 'Contents/Resources/Engine'
+    chiron = subprocess.run(
+        [str(engine), '--json', *args, '=b', '-R0', '1', '11', '-RT0', '1', '11'],
+        cwd=engine_resources, env=dict(os.environ, ASTROLOG='.:./ephem'),
+        capture_output=True, text=True, timeout=20, check=True)
+    data = json.loads(chiron.stdout[chiron.stdout.index('{'):chiron.stdout.rindex('}') + 1])
+    assert 11 not in data['unavailableObjects'] and any(spot['id'] == 11 and 0 < spot['longitude'] < 360
+                                                       for spot in data['positions']), 'Chiron missing after relocation'
     second = ['-qb2', '6', '1', '2000', '12:00', '0', '-3', '-37.6173', '55.7558']
     report = subprocess.run([str(engine), *args, *second, '-r0', 'nul', 'nul', '-a'],
                             cwd=folder, env=env, capture_output=True, timeout=30, check=True)

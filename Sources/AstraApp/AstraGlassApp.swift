@@ -135,7 +135,7 @@ struct ChartDashboard: View {
                         Divider().frame(height: 24)
                         chartMetric(L10n.text("ЛУНА"), value: signSummary(snapshot, planet: 2))
                         Divider().frame(height: 24)
-                        chartMetric(L10n.text("АСЦЕНДЕНТ"), value: snapshot.houseCusps.first.map { AstroStyle.signNames[AstroStyle.sign($0)] } ?? "—")
+                        chartMetric(L10n.text("АСЦЕНДЕНТ"), value: (snapshot.ascendant ?? snapshot.houseCusps.first).map { AstroStyle.signNames[AstroStyle.sign($0)] } ?? "—")
                     }.padding(.vertical, 6).background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
                     if !model.unavailableObjectNames.isEmpty {
                         Text(L10n.text("Недоступны без дополнительных эфемерид: ", "Additional ephemerides required: ") + model.unavailableObjectNames.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)

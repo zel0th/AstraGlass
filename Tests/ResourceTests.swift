@@ -11,7 +11,7 @@ struct ResourceTests {
         precondition(CTFontManagerRegisterFontsForURL(fontURL as CFURL, .process, nil))
         let font = AstroStyle.symbolNSFont(size: 24)
         precondition(font.fontName == "AstraGlassAstrology", "Must use the bundled symbol font")
-        let text = (AstroStyle.planetGlyphs + AstroStyle.signGlyphs + [AstroStyle.glyph(74), "℞", "☌", "☍", "□", "△", "✶", "∠"]).joined()
+        let text = (AstroStyle.planetGlyphs + AstroStyle.signGlyphs + ["℞", "☌", "☍", "□", "△", "✶", "∠"]).joined()
         let codes = Array(text.utf16); var glyphs = [CGGlyph](repeating: 0, count: codes.count)
         precondition(CTFontGetGlyphsForCharacters(font as CTFont, codes, &glyphs, codes.count) && !glyphs.contains(0), "No missing astrology glyphs")
         precondition(AstroStyle.glyph(10) == "⯓", "Traditional Pluto glyph")
@@ -19,26 +19,14 @@ struct ResourceTests {
         precondition(AstroStyle.objectColor(4) == Color.green && AstroStyle.objectColor(2) == Color.blue)
         for id in ChartPreferences.objectIDs { precondition(AstroStyle.objectColor(id) != Color.secondary) }
         precondition(AstroStyle.aspectColor(0) == .blue && AstroStyle.aspectColor(90) == .red && AstroStyle.aspectColor(120) == .green)
-        // A stellium with all longitudes identical must still expose each pair.
-        let positions = Dictionary(uniqueKeysWithValues: (1...5).map { id in
-            (id, PlanetPosition(id: id, longitude: 359, latitude: 0, speed: 1, house: 1))
-        })
-        let conjunctions = (1...4).flatMap { first in ((first + 1)...5).map { second in
-            ChartAspect(first: first, second: second, kind: 1, angle: 0, orb: 0)
-        } }
         let center = CGPoint(x: 300, y: 300)
-        for radius in [CGFloat(210), 262, 500] {
-            let markers = ChartWheelGeometry.conjunctionMarkers(aspects: conjunctions, positions: positions, asc: 0, radius: radius, center: center)
-            precondition(markers.count == 10)
-            for (id, location) in markers {
-                precondition(hypot(location.x - center.x, location.y - center.y) <= radius * 0.50)
-                for (otherID, other) in markers where id != otherID {
-                    precondition(hypot(location.x - other.x, location.y - other.y) >= 28 * max(0.8, radius / 262) - 0.001)
-                }
-            }
-        }
-        let wrapMiddle = ChartWheelGeometry.midpoint(359, 1)
-        precondition(abs(wrapMiddle - 360) < 0.001, "Conjunction across Aries must not be placed opposite the planets")
+        precondition(AstroStyle.glyph(11) == "⚷", "Chiron is the key glyph")
+        precondition(AstroStyle.glyph(20) == "\u{E001}" && AstroStyle.glyph(21) == "\u{E002}")
+        precondition(AstroStyle.objectColor(16) == AstroStyle.objectColor(17), "Nodes use the same Astrolog hue")
+        let segment = ChartWheelGeometry.conjunctionSegment(CGPoint(x: 10, y: 20), CGPoint(x: 10, y: 50), inset: 9)
+        precondition(segment.0 == CGPoint(x: 10, y: 29) && segment.1 == CGPoint(x: 10, y: 41))
+        let close = ChartWheelGeometry.conjunctionSegment(.zero, CGPoint(x: 5, y: 0), inset: 9)
+        precondition(close.0.x > 0 && close.0.x < close.1.x && close.1.x < 5)
         for index in 0..<12 {
             let start = Double(index * 30 + 350).truncatingRemainder(dividingBy: 360)
             let end = (start + 30).truncatingRemainder(dividingBy: 360)
@@ -51,7 +39,6 @@ struct ResourceTests {
         precondition(AstroStyle.aspectColor(180) == Color(red: 0.72, green: 0.52, blue: 0.94))
         precondition(ChartWheelGeometry.houseOuter - ChartWheelGeometry.houseInner < 0.11)
         precondition(ChartWheelGeometry.houseOuter < ChartWheelGeometry.zodiacInner)
-        precondition(AstroStyle.glyph(74) == "\u{E000}", "Tailored Charon mark")
         // All glyph rectangles must be inside the houses, including a dense cluster
         // crossing Aries and the maximum supported number of bodies in two rows.
         let cluster = ChartPreferences.objectIDs.enumerated().map { index, id in
@@ -133,6 +120,6 @@ struct ResourceTests {
             }
             print("Podvodny: 823 sections / 4 sources; retired collection unavailable")
         }
-        print("Resources: bundled glyphs, object/aspect colors, 10 separate conjunction targets, 12 exclusive house hit regions, calendar transitions, 40 house-system descriptions verified")
+        print("Resources: bundled glyphs, object/aspect colors, conjunction line geometry, 12 exclusive house hit regions, calendar transitions, 40 house-system descriptions verified")
     }
 }

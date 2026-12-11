@@ -39,24 +39,35 @@ for char in ''.join(chr(i) for i in range(32,127)) + '∠°′−':
     add(ord(char), base, char)
 for char, original in mapping.items():
     add(ord(char), astro, original)
-# U+E000 is an app-specific moon/orbit mark for Charon, not a Unicode standard.
-# Use an original outline so the same mark appears in settings, wheel and PDF.
-from math import cos, sin, tau
-
-def ellipse(pen, x, y, rx, ry, reverse=False):
-    for i in range(32):
-        angle = tau * i / 32 * (-1 if reverse else 1)
-        point = (round(x + rx * cos(angle)), round(y + ry * sin(angle)))
-        (pen.moveTo if i == 0 else pen.lineTo)(point)
+# Original geometric glyphs. PUA assignments are internal to AstraGlass.
+# Vertex is a V with a crossing; East Point is a rising sun on the horizon.
+def polygon(pen, points):
+    pen.moveTo(points[0])
+    for point in points[1:]:
+        pen.lineTo(point)
     pen.closePath()
 
-pen = TTGlyphPen(None)
-ellipse(pen, 350, 370, 227, 225, reverse=True)
-ellipse(pen, 350, 370, 176, 174)
-ellipse(pen, 618, 640, 83, 83, reverse=True)
-outlines['uE000'] = pen.glyph()
-metrics['uE000'] = (800, 123)
-cmap[0xE000] = 'uE000'
+def custom(code, contours):
+    name = f'u{code:04X}'
+    pen = TTGlyphPen(None)
+    for path in contours:
+        polygon(pen, path)
+    outlines[name] = pen.glyph()
+    metrics[name] = (820, min(x for path in contours for x, _ in path))
+    cmap[code] = name
+
+custom(0xE001, [
+    [(78, 650), (155, 650), (411, 113), (667, 650), (744, 650), (449, 34), (373, 34)],
+    [(150, 302), (672, 302), (672, 364), (150, 364)]
+])
+custom(0xE002, [
+    [(62, 208), (758, 208), (758, 268), (62, 268)],
+    [(170, 317), (170, 371), (196, 457), (254, 524), (328, 563), (410, 576),
+     (492, 563), (566, 524), (624, 457), (650, 371), (650, 317),
+     (585, 317), (585, 365), (567, 426), (527, 475), (473, 505), (410, 515),
+     (347, 505), (293, 475), (253, 426), (235, 365), (235, 317)],
+    [(376, 613), (444, 613), (444, 694), (376, 694)]
+])
 pen = TTGlyphPen(None); outlines['.notdef'] = pen.glyph(); metrics['.notdef'] = (600,0)
 builder = FontBuilder(1000, isTTF=True)
 builder.setupGlyphOrder(['.notdef'] + sorted(n for n in outlines if n != '.notdef'))
@@ -74,4 +85,4 @@ builder.font['head'].created = astro['head'].created
 builder.font['head'].modified = astro['head'].modified
 builder.font.recalcTimestamp = False
 builder.save(ROOT / 'AstraGlassAstrology.ttf')
-print('AstraGlassAstrology.ttf:', len(cmap), 'glyphs; traditional Pluto U+2BD3 and Charon U+E000 included')
+print('AstraGlassAstrology.ttf:', len(cmap), 'glyphs; traditional Pluto U+2BD3 and Vertex/East Point symbols included')

@@ -1,6 +1,6 @@
 # AstraGlass
 
-Приложение **AstraGlass 0.3.7** собрано и проверено на macOS 27.2.1 (Apple silicon). [Скачать DMG и ZIP](https://github.com/zel0th/AstraGlass/releases/tag/v0.3.7) · [Изменения и проверки](docs/RELEASE-0.3.7.md). Откройте DMG и перетащите AstraGlass в «Программы». Astrolog 8.0 уже встроен в приложение; отдельная установка не нужна.
+Приложение **AstraGlass 0.3.9** для macOS 27 (Apple silicon). [Скачать DMG и ZIP](https://github.com/zel0th/AstraGlass/releases/tag/v0.3.9) · [Изменения и проверки](docs/RELEASE-0.3.9.md). Откройте DMG и перетащите AstraGlass в «Программы». Astrolog 8.0 уже встроен в приложение; отдельная установка не нужна.
 
 Нативное приложение для **macOS 27 и Apple silicon**: расчёты Astrolog 8.0, интерфейс SwiftUI с системными элементами Liquid Glass и поддержка локальной библиотеки трактовок Авессалома Подводного.
 
