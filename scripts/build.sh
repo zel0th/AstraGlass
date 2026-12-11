@@ -44,9 +44,11 @@ fi
 rm -f "$APP/Contents/Resources/profile-request.json"
 if [[ ! -f "$ROOT/Resources/AppIcon.icns" ]]; then bash "$ROOT/scripts/make-icon.sh"; fi
 cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/"
+bash "$ROOT/scripts/build-timezones.sh" "$APP"
 xattr -cr "$APP"
 test -x "$APP/Contents/Helpers/astrolog"
 codesign --force --sign - "$APP/Contents/Helpers/astrolog"
+codesign --force --sign - "$APP/Contents/Helpers/zic"
 codesign --force --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 python3 "$ROOT/scripts/check-bundle.py" "$APP"

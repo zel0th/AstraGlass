@@ -10,7 +10,7 @@ Updated: 11 December 2026 (Moscow). Published: **0.3.8**. In verification: **0.3
 
 ## Current implementation
 - Native macOS 27 SwiftUI app; Astrolog 8.0 in Contents/Helpers with runtime data and licenses.
-- Offline atlas: 33,702 cities, filtering from first character, Russian aliases, historical UTC/DST.
+- Offline atlas: 33,702 cities, filtering from first character, Russian aliases, historical UTC/DST, bundled and updatable IANA tzdb.
 - Bundled astrology font including traditional Pluto, explicit object colors (Sun/Mars red), 40 house-system explanations.
 - Settings for language, objects/aspects, appearance and installed interpretation collections.
 - Atomic versioned JSON chart database with backup, autosave, reopen/edit/second-chart/delete and whole-database merge import/export.
@@ -22,7 +22,7 @@ Updated: 11 December 2026 (Moscow). Published: **0.3.8**. In verification: **0.3
 - Real ASC–DSC and MC–IC axes use engine angles, not house cusps. A blue dotted line replaces each conjunction badge; the aspect remains selectable.
 - Enlarged natal glyphs and house numbers to similar visual size. Both lunar nodes use Astrolog Dark Cyan. Added bundled Vertex and East Point icons and retired Charon.
 - Bundled Swiss Ephemeris asteroid data for 1800–2399; Chiron only appears with data and when enabled.
-- New charts default to historical DST; existing charts preserve their offsets and automatic timezone behavior. Each chart can override only the seasonal component.
+- New charts default to historical DST; existing charts preserve their offsets. City/date rules use bundled IANA 2026f, updated on demand in Settings. Each chart can override only the seasonal component.
 - macOS release workflow runs the real-engine, placement, font, DST, workspace, PDF, and relocated package checks.
 
 ## 0.3.8 changes

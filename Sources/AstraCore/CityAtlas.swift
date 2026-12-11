@@ -105,6 +105,7 @@ public struct CivilTimeMatch: Equatable, Sendable {
     public let utcOffset: Double
     public let isDaylightSavingTime: Bool
     public let abbreviation: String
+    public let dataVersion: String?
     public var offsetLabel: String {
         let total = Int((abs(utcOffset) * 3600).rounded())
         let main = String(format: "UTC%@%02d:%02d", utcOffset < 0 ? "−" : "+", total / 3600, (total % 3600) / 60)
@@ -121,37 +122,59 @@ public enum CivilTimeResolver {
     /// clock was set back; zero is reported as a gap, never silently shifted.
     /// Gregorian dates from 1583 match ChartInput's calendar convention.
     public static func matches(_ input: ChartInput, timeZoneIdentifier: String) throws -> [CivilTimeMatch] {
+        try matches(input, timeZoneIdentifier: timeZoneIdentifier, history: .app)
+    }
+
+    static func matches(_ input: ChartInput, timeZoneIdentifier: String, history: TimeZoneHistory) throws -> [CivilTimeMatch] {
         guard input.year >= 1583 else { throw CivilTimeError.unsupportedCalendar }
-        guard let zone = TimeZone(identifier: timeZoneIdentifier) else { throw CivilTimeError.unknownTimeZone }
         guard (1...12).contains(input.month), (1...31).contains(input.day),
               (0...23).contains(input.hour), (0...59).contains(input.minute) else { throw CivilTimeError.invalidDate }
         var utcCalendar = Calendar(identifier: .gregorian)
         utcCalendar.timeZone = TimeZone(secondsFromGMT: 0)!
         let components = DateComponents(year: input.year, month: input.month, day: input.day, hour: input.hour, minute: input.minute, second: 0)
         guard let wall = utcCalendar.date(from: components), sameCivilTime(wall, input: input, calendar: utcCalendar) else { throw CivilTimeError.invalidDate }
-        var localCalendar = Calendar(identifier: .gregorian)
-        localCalendar.timeZone = zone
         let includeDST = input.accountsForDaylightSavingTime ?? true
-        func effectiveOffset(at instant: Date) -> Int {
-            let utcOffset = zone.secondsFromGMT(for: instant)
-            if includeDST { return utcOffset }
-            return utcOffset - Int(zone.daylightSavingTimeOffset(for: instant).rounded())
+        // Use one complete rule source for the wall clock and all its candidate instants.
+        // Mixing sources around a transition can create a false gap or occurrence.
+        let range = 48.0 * 3600
+        let begin = wall.addingTimeInterval(-range)
+        let end = wall.addingTimeInterval(range)
+        var version: String?
+        var localValue: ((Date) -> TZifRules.Value?)?
+        for snapshot in history.available {
+            if let rules = snapshot.rules(timeZoneIdentifier), rules.covers(begin, through: end, includeDST: includeDST) {
+                version = snapshot.version
+                localValue = { rules.value(at: $0, includeDST: includeDST) }
+                break
+            }
+        }
+        let value: (Date) -> TZifRules.Value?
+        if let localValue {
+            value = localValue
+        } else {
+            guard let zone = TimeZone(identifier: timeZoneIdentifier) else { throw CivilTimeError.unknownTimeZone }
+            value = { instant in
+                let total = zone.secondsFromGMT(for: instant)
+                let offset = includeDST ? total : total - Int(zone.daylightSavingTimeOffset(for: instant).rounded())
+                return TZifRules.Value(offset: offset, isDST: includeDST && zone.isDaylightSavingTime(for: instant),
+                                       abbreviation: includeDST ? (zone.abbreviation(for: instant) ?? timeZoneIdentifier) : "")
+            }
         }
         // Sample both sides of seasonal and civil base-offset transitions.
         // Validate candidates by roundtrip. Standard-time mode deliberately
         // ignores seasonal gaps/folds, but keeps real changes to the base offset.
-        let offsets = Set(stride(from: -48, through: 48, by: 3).map {
-            effectiveOffset(at: wall.addingTimeInterval(Double($0) * 3600))
+        let offsets = Set(stride(from: -48, through: 48, by: 3).compactMap {
+            value(wall.addingTimeInterval(Double($0) * 3600))?.offset
         })
         let results = offsets.compactMap { offset -> CivilTimeMatch? in
             let candidate = wall.addingTimeInterval(-Double(offset))
-            guard effectiveOffset(at: candidate) == offset else { return nil }
-            if includeDST {
-                guard sameCivilTime(candidate, input: input, calendar: localCalendar) else { return nil }
-            }
+            guard let actual = value(candidate), actual.offset == offset,
+                  sameCivilTime(candidate.addingTimeInterval(Double(actual.offset)), input: input, calendar: utcCalendar)
+            else { return nil }
             return CivilTimeMatch(date: candidate, utcOffset: Double(offset) / 3600,
-                                  isDaylightSavingTime: includeDST && zone.isDaylightSavingTime(for: candidate),
-                                  abbreviation: includeDST ? (zone.abbreviation(for: candidate) ?? timeZoneIdentifier) : timeZoneIdentifier)
+                                  isDaylightSavingTime: actual.isDST,
+                                  abbreviation: actual.abbreviation.isEmpty ? timeZoneIdentifier : actual.abbreviation,
+                                  dataVersion: version)
         }.sorted { $0.date < $1.date }
         guard !results.isEmpty else { throw CivilTimeError.nonexistentTime }
         return results

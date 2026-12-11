@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Validate the installed bundle, including helper execution after relocation."""
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import hashlib
 import json
 import os
@@ -15,6 +17,19 @@ helper = app / 'Contents/Helpers/astrolog'
 assert not (resources / 'interpretations-txt3.json').exists(), 'Retired Txt3 corpus must not ship'
 assert helper.is_file() and os.access(helper, os.X_OK), 'Astrolog helper must be executable'
 assert os.access(app / 'Contents/MacOS/AstraGlass', os.X_OK), 'App must be executable'
+zic = app / 'Contents/Helpers/zic'
+assert os.access(zic, os.X_OK), 'Bundled compiler must be executable'
+tz_version = (resources / 'TimeZones/version').read_text().strip()
+assert '2026f' == tz_version and tz_version in subprocess.check_output([zic, '--version'], text=True)
+for zone in ['Europe/Moscow', 'America/New_York', 'Australia/Lord_Howe', 'Asia/Kolkata']:
+    assert (resources / 'TimeZones/zoneinfo' / zone).read_bytes()[:4] == b'TZif'
+for zone, data in {
+        'Europe/Moscow': [(1985, 1, 3), (1985, 7, 4), (2026, 7, 3)],
+        'America/New_York': [(2399, 1, -5), (2399, 7, -4)]}.items():
+    with (resources / 'TimeZones/zoneinfo' / zone).open('rb') as handle:
+        bundled_zone = ZoneInfo.from_file(handle)
+    for year, month, expected_hours in data:
+        assert datetime(year, month, 15, 12, tzinfo=bundled_zone).utcoffset().total_seconds() == 3600 * expected_hours
 for name in ['Engine/atlas.as', 'Engine/timezone.as', 'Engine/astrolog.as',
              'Engine/ephem/seas_18.se1', 'Engine/ephem/LICENSE-Swiss-Ephemeris.txt',
              'Fonts/AstraGlassAstrology.ttf', 'Fonts/LICENSE-Astronomicon.txt', 'Fonts/DejaVuSans.ttf', 'Fonts/LICENSE-DejaVu.txt',

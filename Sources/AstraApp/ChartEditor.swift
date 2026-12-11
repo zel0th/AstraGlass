@@ -18,6 +18,7 @@ struct ChartEditor: View {
     @StoredState private var resolvedCivilFields: [Int] = []
     @StoredState private var resolvedAutomaticTimeZone = false
     @StoredState private var resolvedAccountsForDST = true
+    @StoredState private var resolvedTimeZoneVersion: String?
     @StoredState private var loadedChartID: UUID?
     private let atlas = CityAtlas.shared
     private var civilFields: [Int] { [input.year, input.month, input.day, input.hour, input.minute] }
@@ -100,13 +101,15 @@ struct ChartEditor: View {
                                 }
                                 if let match = selectedMatch {
                                     Text(match.offsetLabel + " · " + season(match)).font(.subheadline.weight(.medium))
+                                    Text(match.dataVersion.map { "IANA " + $0 } ?? L10n.text("База macOS", "macOS database"))
+                                        .font(.caption2).foregroundStyle(.secondary)
                                 }
                                 if let timeZoneError { Text(timeZoneError).font(.caption).foregroundStyle(.red) }
                             } else {
                                 TextField(L10n.text("Смещение UTC, часы", "UTC offset, hours"), value: $input.utcOffset, format: .number.precision(.fractionLength(0...4)))
                                 Text(L10n.text("Укажите смещение, действовавшее на дату карты, включая летнее время.", "Enter the offset in effect on the chart date, including daylight saving time.")).font(.caption).foregroundStyle(.secondary)
                             }
-                            Text(L10n.text("Правила часового пояса берутся из macOS на дату карты. Если отключить летнее время, используется стандартное смещение той эпохи.", "Time-zone rules come from macOS for the chart date. Disabling daylight saving uses the standard offset for that period.")).font(.caption2).foregroundStyle(.secondary)
+                            Text(L10n.text("Используются правила города на дату карты. Если отключить летнее время, берётся стандартное смещение той эпохи.", "The city’s rules are applied to the chart date. Disabling daylight saving uses the standard offset for that period.")).font(.caption2).foregroundStyle(.secondary)
                         }.padding(8).textFieldStyle(.roundedBorder)
                     }
                     GroupBox(L10n.text("Расчёт", "Calculation")) {
@@ -214,13 +217,15 @@ struct ChartEditor: View {
         let savedOffset = input.utcOffset
         resolvedCivilFields = civilFields; resolvedAutomaticTimeZone = automaticTimeZone
         resolvedAccountsForDST = accountsForDST
+        let history = TimeZoneHistory.app
+        resolvedTimeZoneVersion = history.version
         validationError = nil; timeZoneError = nil; occurrence = -1; matches = []
         guard automaticTimeZone else { return }
         guard let zone = input.timeZoneIdentifier else {
             timeZoneError = L10n.text("Сначала выберите город.", "Choose a city first."); return
         }
         do {
-            matches = try CivilTimeResolver.matches(input, timeZoneIdentifier: zone)
+            matches = try CivilTimeResolver.matches(input, timeZoneIdentifier: zone, history: history)
             if matches.count == 1 { occurrence = 0; input.utcOffset = matches[0].utcOffset }
             else if preserveOffset, let i = matches.firstIndex(where: { abs($0.utcOffset - savedOffset) < 0.000001 }) { occurrence = i }
         } catch CivilTimeError.nonexistentTime {
@@ -249,7 +254,11 @@ struct ChartEditor: View {
         do {
             // A number field can commit immediately before the Apply action;
             // validate against the current civil fields, never a cached match.
-            if automaticTimeZone && (civilFields != resolvedCivilFields || !resolvedAutomaticTimeZone || accountsForDST != resolvedAccountsForDST) { refreshTimeZone() }
+            if automaticTimeZone && (civilFields != resolvedCivilFields || !resolvedAutomaticTimeZone || accountsForDST != resolvedAccountsForDST) {
+                refreshTimeZone()
+            } else if automaticTimeZone && TimeZoneHistory.app.version != resolvedTimeZoneVersion {
+                refreshTimeZone(preserveOffset: true)
+            }
             if automaticTimeZone {
                 guard let match = selectedMatch, timeZoneError == nil else {
                     validationError = timeZoneError ?? L10n.text("Выберите вхождение местного времени.", "Choose the occurrence of local time.")

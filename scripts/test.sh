@@ -11,7 +11,7 @@ swiftc -O -swift-version 6 -parse-as-library -module-cache-path "$ROOT/.build/Mo
 "$ROOT/.build/tests/CoreTests" "$ROOT" | tee "$ROOT/docs/validation/$RESULT"
 swiftc -O -swift-version 6 -parse-as-library -module-cache-path "$ROOT/.build/ModuleCache" \
   "$ROOT/Sources/AstraCore/AstrologEngine.swift" "$ROOT/Sources/AstraCore/ChartPreferences.swift" \
-  "$ROOT/Sources/AstraCore/Localization.swift" "$ROOT/Sources/AstraCore/CityAtlas.swift" \
+  "$ROOT/Sources/AstraCore/Localization.swift" "$ROOT/Sources/AstraCore/CityAtlas.swift" "$ROOT/Sources/AstraCore/TimeZoneHistory.swift" \
   "$ROOT/Tests/CityAtlasTests.swift" -o "$ROOT/.build/tests/CityAtlasTests"
 CITY_RESULT="city-atlas.json"
 if [[ "$(uname -s)" != Darwin ]]; then CITY_RESULT="city-atlas-linux.json"; fi

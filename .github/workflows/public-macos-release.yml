@@ -27,6 +27,11 @@ jobs:
           swiftc --version
           test ! -f Resources/interpretations.json
           python3 scripts/check-localizations.py
+          mkdir -p .build/iana-fixture
+          bash scripts/build-timezones.sh .build/iana-fixture
+          export ASTRAGLASS_TEST_ZIC="$PWD/.build/iana-fixture/Contents/Helpers/zic"
+          export ASTRAGLASS_TEST_TZ_BUNDLE="$PWD/.build/iana-fixture/Contents/Resources/TimeZones"
+          export ASTRAGLASS_TEST_TZ_ARCHIVE="$PWD/Upstream/IANA-tz/tzdata2026f-core.tar.gz"
           bash scripts/test.sh
           python3 scripts/test-engine-preferences.py
           bash scripts/test-resources.sh

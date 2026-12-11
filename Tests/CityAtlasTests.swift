@@ -10,6 +10,111 @@ struct CityAtlasTests {
         try CivilTimeResolver.matches(ChartInput(year: year, month: month, day: day, hour: hour, minute: minute,
                                                   accountsForDaylightSavingTime: includeDST), timeZoneIdentifier: zone)
     }
+    /// Small local USTAR archive. No network request is needed to exercise the update.
+    static func makeArchive(root: URL, version: String, moscow: String, unsafe: Bool = false) throws -> Data {
+        var tar = Data()
+        let members = [
+            ("version", version + "\n"),
+            ("africa", "# Africa\n"), ("antarctica", "# Antarctica\n"), ("asia", "Zone Asia/Kathmandu 5:45 - NPT\n"),
+            ("australasia", "Zone Australia/Lord_Howe 10:30 - LHT\n"),
+            ("europe", "Zone Europe/Moscow " + moscow + " - TST\nZone Europe/Berlin 1:00 - CET\n" +
+                (unsafe ? "Link Europe/Moscow ../../escape\n" : "Link Europe/Moscow Test/Legacy\n")),
+            ("northamerica", "Zone America/New_York -5:00 - EST\n"), ("southamerica", "# South America\n"),
+            ("etcetera", "Zone Etc/UTC 0 - UTC\n"), ("factory", "# Factory\n"), ("backward", "# Backward\n"),
+            ("../../not-extracted", "does not leave the in-memory parser\n")
+        ]
+        for (name, value) in members {
+            let bytes = Data(value.utf8)
+            var header = [UInt8](repeating: 0, count: 512)
+            func write(_ value: String, at: Int) { header.replaceSubrange(at..<(at + value.utf8.count), with: value.utf8) }
+            write(name, at: 0)
+            write("0000644", at: 100)
+            write("0000000", at: 108)
+            write("0000000", at: 116)
+            write(String(format: "%011o", bytes.count), at: 124)
+            write("00000000000", at: 136)
+            write("        ", at: 148)
+            write("0", at: 156)
+            write("ustar\0" + "00", at: 257)
+            let sum = header.reduce(0) { $0 + Int($1) }
+            write(String(format: "%06o", sum) + "\0 ", at: 148)
+            tar.append(contentsOf: header)
+            tar.append(bytes)
+            tar.append(contentsOf: [UInt8](repeating: 0, count: (512 - bytes.count % 512) % 512))
+        }
+        tar.append(contentsOf: [UInt8](repeating: 0, count: 1024))
+        let file = root.appendingPathComponent("fixture.tar")
+        try tar.write(to: file)
+        let proc = Process(), out = Pipe()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/gzip")
+        proc.arguments = ["-n", "-c", file.path]
+        proc.standardOutput = out
+        try proc.run()
+        try? out.fileHandleForWriting.close()
+        let compressed = out.fileHandleForReading.readDataToEndOfFile()
+        proc.waitUntilExit()
+        try require(proc.terminationStatus == 0, "Fixture gzip")
+        return compressed
+    }
+
+    static func historyCases() throws -> Int {
+        let env = ProcessInfo.processInfo.environment
+        guard let zic = env["ASTRAGLASS_TEST_ZIC"] else { return 0 }
+        try require(FileManager.default.isExecutableFile(atPath: zic), "IANA test compiler missing")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let bundled = env["ASTRAGLASS_TEST_TZ_BUNDLE"].map { URL(fileURLWithPath: $0) }
+        let store = TimeZoneHistory(storage: root.appendingPathComponent("store"), bundled: bundled, compiler: URL(fileURLWithPath: zic))
+        let input = ChartInput(year: 2026, month: 7, day: 1, utcOffset: 3, timeZoneIdentifier: "Europe/Moscow", usesAutomaticTimeZone: true)
+
+        var extra = 0
+        if let bundled {
+            let old = try CivilTimeResolver.matches(ChartInput(year: 1985, month: 7, day: 1), timeZoneIdentifier: "Europe/Moscow", history: store)
+            let future = try CivilTimeResolver.matches(ChartInput(year: 2399, month: 7, day: 1), timeZoneIdentifier: "America/New_York", history: store)
+            let installedVersion = try String(contentsOf: bundled.appendingPathComponent("version"), encoding: .utf8).trimmingCharacters(in: .newlines)
+            try require(old.first?.utcOffset == 4 && old.first?.dataVersion == installedVersion &&
+                        future.first?.utcOffset == -4 && future.first?.dataVersion == installedVersion,
+                        "Bundled IANA rules resolve historical and explicit future transitions")
+            extra += 1
+        }
+        if let archive = env["ASTRAGLASS_TEST_TZ_ARCHIVE"] {
+            let actual = try Data(contentsOf: URL(fileURLWithPath: archive))
+            let clean = TimeZoneHistory(storage: root.appendingPathComponent("upstream"), bundled: nil, compiler: store.compiler)
+            let installedVersion = try clean.installArchive(actual)
+            let current = try CivilTimeResolver.matches(input, timeZoneIdentifier: "Europe/Moscow", history: clean)
+            try require(current.first?.utcOffset == 3 && current.first?.dataVersion == installedVersion,
+                        "Official IANA source rules install and are used from a fresh cache")
+            extra += 1
+        }
+        let archive = try makeArchive(root: root, version: "2030x", moscow: "5:45")
+        let installed = try store.installArchive(archive)
+        let resolved = try CivilTimeResolver.matches(input, timeZoneIdentifier: "Europe/Moscow", history: store)
+        try require(installed == "2030x" && resolved.first?.utcOffset == 5.75 && resolved.first?.dataVersion == "2030x",
+                    "New rules override system offsets and the bundled version")
+        let alias = try CivilTimeResolver.matches(input, timeZoneIdentifier: "Test/Legacy", history: store)
+        try require(alias.first?.utcOffset == 5.75, "IANA backward alias works even without a macOS equivalent")
+        try require(input.utcOffset == 3 && !FileManager.default.fileExists(atPath: root.appendingPathComponent("not-extracted").path),
+                    "Updating does not change saved input or extract arbitrary archive paths")
+        let stale = try makeArchive(root: root, version: "2029x", moscow: "7:00")
+        let skipped = try store.installArchive(stale)
+        try require(skipped == "2030x", "An older upstream version does not replace newer rules")
+        do {
+            _ = try store.installArchive(makeArchive(root: root, version: "2031x", moscow: "7:00", unsafe: true))
+            throw NSError(domain: "Unsafe source accepted", code: 1)
+        } catch TimeZoneHistory.UpdateError.source { }
+        try require(store.version == "2030x", "Rejected update keeps last known good rules")
+        do {
+            _ = try TZifRules(Data(repeating: 0, count: 44))
+            throw NSError(domain: "Invalid TZif accepted", code: 1)
+        } catch TZifRules.Invalid.format { }
+        let removed = root.appendingPathComponent("empty")
+        let emptyStore = TimeZoneHistory(storage: removed, bundled: nil, compiler: store.compiler)
+        let fallback = try CivilTimeResolver.matches(input, timeZoneIdentifier: "Europe/Moscow", history: emptyStore)
+        try require(fallback.first?.utcOffset == 3 && fallback.first?.dataVersion == nil, "Missing local rules fallback to macOS")
+        return 8 + extra
+    }
+
     static func main() throws {
         let root = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : FileManager.default.currentDirectoryPath
         let atlas = CityAtlas(url: URL(fileURLWithPath: root).appendingPathComponent("Upstream/Astrolog/atlas.as"))
@@ -90,6 +195,7 @@ struct CityAtlasTests {
         try require(kathmandu.utcOffset == 5.75 && kathmandu.offsetLabel == "UTC+05:45", "Quarter-hour offset")
         let oldMoscow = try offset(1900, 1, 1, zone: "Europe/Moscow").first!
         try require(abs(oldMoscow.utcOffset * 3600 - 9017) < 0.001, "Historical second-level offset retained")
-        print("{\"suite\":\"city-atlas\",\"passed\":34,\"atlasCities\":\(atlas.cities.count)}")
+        let historyPassed = try historyCases()
+        print("{\"suite\":\"city-atlas\",\"passed\":\(34 + historyPassed),\"ianaChecks\":\(historyPassed),\"atlasCities\":\(atlas.cities.count)}")
     }
 }

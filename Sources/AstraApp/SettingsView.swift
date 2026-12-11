@@ -7,6 +7,10 @@ struct SettingsView: View {
 
     @AppStorage("defaultAccountsForDaylightSavingTime") private var defaultAccountsForDST = true
 
+    @StoredState private var zoneVersion = TimeZoneHistory.app.version
+    @StoredState private var updatingTimeZones = false
+    @StoredState private var timeZoneUpdateError: String?
+
     var body: some View {
         TabView {
             general.tabItem { Label(L10n.text("Основные", "General"), systemImage: "gearshape") }
@@ -45,6 +49,21 @@ struct SettingsView: View {
                                "Default for new charts with an automatic time zone. Uses the city’s rules on the chart date."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
+            HStack(spacing: 10) {
+                Button(L10n.text("Обновить часовые пояса", "Update IANA time-zone database")) {
+                    updateTimeZoneHistory()
+                }
+                .disabled(updatingTimeZones)
+                if updatingTimeZones {
+                    ProgressView().controlSize(.small)
+                        .accessibilityLabel(L10n.text("Обновление базы IANA", "Updating IANA database"))
+                }
+                Text(zoneVersion.map { "IANA " + $0 } ?? L10n.text("База macOS", "macOS database"))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if let timeZoneUpdateError {
+                Text(timeZoneUpdateError).font(.caption).foregroundStyle(.red)
+            }
             Divider()
             VStack(alignment: .leading, spacing: 12) {
                 Text(L10n.text("Библиотека трактовок", "Interpretation library")).font(.headline)
@@ -61,6 +80,21 @@ struct SettingsView: View {
             }
             Spacer(minLength: 0)
         }.padding(24)
+    }
+
+    private func updateTimeZoneHistory() {
+        updatingTimeZones = true
+        timeZoneUpdateError = nil
+        Task {
+            defer { updatingTimeZones = false }
+            do {
+                let history = TimeZoneHistory.app
+                zoneVersion = try await Task.detached(priority: .utility) { try await history.update() }.value
+            } catch {
+                timeZoneUpdateError = L10n.text("Не удалось обновить базу IANA. Прежняя база осталась доступна.",
+                                               "Unable to update the IANA database. The previous database remains available.")
+            }
+        }
     }
 
     private var objects: some View {
