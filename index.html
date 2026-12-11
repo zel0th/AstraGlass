@@ -76,7 +76,7 @@
     </div>
     <nav aria-label="Main">
       <a href="#install">Installation</a>
-      <a href="https://github.com/zel0th/AstraGlass/releases/tag/v0.3.8">Release 0.3.8</a>
+      <a href="https://github.com/zel0th/AstraGlass/releases/tag/v0.3.9">Release 0.3.9</a>
       <a href="https://github.com/zel0th/AstraGlass">Source code ↗</a>
     </nav>
   </header>
@@ -87,11 +87,11 @@
         <h1 id="title">Two charts.<br><em>One wheel.</em></h1>
         <p class="intro">AstraGlass calculates natal charts, synastry and transits on your Mac. Compare planetary positions side by side or follow the aspects between two rings on a single wheel.</p>
         <div class="actions">
-          <a class="download" href="https://github.com/zel0th/AstraGlass/releases/download/v0.3.8/AstraGlass-0.3.8-macOS-arm64.dmg">
+          <a class="download" href="https://github.com/zel0th/AstraGlass/releases/download/v0.3.9/AstraGlass-0.3.9-macOS-arm64.dmg">
             <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M10 2v11m-5-5 5 5 5-5M3 14v4h14v-4"/></svg>
             Download DMG
           </a>
-          <a href="https://github.com/zel0th/AstraGlass/releases/download/v0.3.8/AstraGlass-0.3.8-macOS-arm64.zip">Get the ZIP</a>
+          <a href="https://github.com/zel0th/AstraGlass/releases/download/v0.3.9/AstraGlass-0.3.9-macOS-arm64.zip">Get the ZIP</a>
         </div>
         <p class="small">Requires macOS 27 or later and Apple silicon.<br>Ad hoc signed. The app is not notarized by Apple.</p>
       </div>
@@ -142,9 +142,9 @@
       <div>
         <p class="eyebrow">Inside AstraGlass</p>
         <h2>Read the rings</h2>
-        <p>The outer ring shows your primary chart. In synastry, the inner ring shows a second chart. In transit view, it shows the sky at the date and time you choose. Select a planet, house or aspect to inspect it. The natal wheel now spaces smaller, unboxed planet glyphs around the arc without moving the underlying aspect points.</p>
+        <p>The outer ring shows your primary chart. In synastry, the inner ring shows a second chart. In transit view, it shows the sky at the date and time you choose. Select a planet, house or aspect to inspect it.</p>
         <h3>Local time, including repeated hours</h3>
-        <p>Choose a city from the offline atlas. If clocks moved back, pick the UTC offset for the occurrence you mean. The offset stays visible when you reopen the chart.</p>
+        <p>Choose a city from the offline atlas. AstraGlass uses the IANA rules for the chart’s date. Update the rules from Settings without reinstalling. If clocks moved back, pick the occurrence you mean. A saved chart retains its recorded UTC offset.</p>
         <h3>Work offline</h3>
         <p>Astrolog 8.0 runs locally. Save charts in a local database and move them between Macs using JSON. The interface supports English and Russian. Interpretation texts are optional and supplied by you.</p>
       </div>
@@ -152,21 +152,21 @@
         <p class="eyebrow">macOS 27+ · Apple silicon</p>
         <h2>Install AstraGlass</h2>
         <ol>
-          <li>Download the DMG or ZIP from the <a href="https://github.com/zel0th/AstraGlass/releases/tag/v0.3.8">GitHub release</a>. The app includes the calculation engine and city atlas. To restore your local interpretations, select an index JSON or an earlier personal AstraGlass app in the interpretation panel.</li>
-          <li>Check the file with <code>shasum -a 256</code> in Terminal and compare the result with <a href="https://github.com/zel0th/AstraGlass/releases/download/v0.3.8/SHA256SUMS">SHA256SUMS</a>.</li>
+          <li>Download the DMG or ZIP from the <a href="https://github.com/zel0th/AstraGlass/releases/tag/v0.3.9">GitHub release</a>. The app includes the calculation engine and city atlas.</li>
+          <li>Check the file with <code>shasum -a 256</code> in Terminal and compare the result with <a href="https://github.com/zel0th/AstraGlass/releases/download/v0.3.9/SHA256SUMS">SHA256SUMS</a>.</li>
           <li>Open the DMG or extract the ZIP. Drag <strong>AstraGlass.app</strong> to Applications, then open it from there.</li>
         </ol>
         <p class="note small">The build uses an ad hoc signature and has no Apple notarization. macOS may ask for confirmation or block the first launch. Only open a copy you trust.</p>
         <h3>Build from source</h3>
-        <p class="small">With the macOS 27 SDK, Swift 6.4 and Python 3.9+, download the <a href="https://github.com/zel0th/AstraGlass/releases/download/v0.3.8/AstraGlass-0.3.8-source.zip">source archive</a>, extract it and run <code>bash scripts/build.sh</code> in the project directory.</p>
+        <p class="small">With the macOS 27 SDK, Swift 6.4 and Python 3.9+, download the <a href="https://github.com/zel0th/AstraGlass/releases/download/v0.3.9/AstraGlass-0.3.9-source.zip">source archive</a>, extract it and run <code>bash scripts/build.sh</code> in the project directory.</p>
       </div>
     </section>
   </main>
   <footer>
-    <span>AstraGlass 0.3.8</span>
+    <span>AstraGlass 0.3.9</span>
     <nav aria-label="Project">
-      <a href="https://github.com/zel0th/AstraGlass/tree/v0.3.8">Source at v0.3.8</a>
-      <a href="https://github.com/zel0th/AstraGlass/blob/v0.3.8/LICENSE">AGPL-3.0-or-later</a>
+      <a href="https://github.com/zel0th/AstraGlass/tree/v0.3.9">Source at v0.3.9</a>
+      <a href="https://github.com/zel0th/AstraGlass/blob/v0.3.9/LICENSE">AGPL-3.0-or-later</a>
     </nav>
   </footer>
 </body>
