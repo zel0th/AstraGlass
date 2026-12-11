@@ -278,6 +278,36 @@ private func distance(_ a: Double, _ b: Double) -> Double {
         catch InterpretationError.invalidCorpus { }
         checked("Russian-only interpretations, all lookup paths, search and rejection of English-only imports")
 
+        try writeLanguageFixture([russian, english])
+        let oldApp = languageFolder.appendingPathComponent("AstraGlass-personal.app")
+        let oldResources = oldApp.appendingPathComponent("Contents/Resources")
+        try FileManager.default.createDirectory(at: oldResources, withIntermediateDirectories: true)
+        let embedded = oldResources.appendingPathComponent("interpretations.json")
+        try FileManager.default.copyItem(at: fixtureURL, to: embedded)
+        let local = languageFolder.appendingPathComponent("Application Support/AstraGlass/interpretations.json")
+        let copied = try InterpretationLibrary.preserveEmbeddedIndex(embedded, at: local)
+        let savedData = try Data(contentsOf: local)
+        let embeddedData = try Data(contentsOf: embedded)
+        try require(copied && savedData == embeddedData, "A personal build seeds its index outside the application bundle")
+        var second = russian; second["id"] = "ru-custom"
+        try writeLanguageFixture([second])
+        let imported = try InterpretationLibrary.importFile(fixtureURL, to: local)
+        let copiedAgain = try InterpretationLibrary.preserveEmbeddedIndex(embedded, at: local)
+        let reread = try InterpretationLibrary(url: local)
+        try require(!copiedAgain && imported.records.map(\.id) == ["ru-custom"] && reread.records.map(\.id) == ["ru-custom"],
+                    "Upgrades never overwrite an explicitly imported index")
+        let restored = try InterpretationLibrary.importFile(oldApp, to: local)
+        try FileManager.default.removeItem(at: oldApp)
+        let rereadAfterReplacement = try InterpretationLibrary(url: local)
+        try require(restored.records.map(\.id) == ["ru"] && rereadAfterReplacement.records.map(\.id) == ["ru"],
+                    "Restoring from a personal app keeps its index usable after that application is removed")
+        try writeLanguageFixture([english])
+        do { _ = try InterpretationLibrary.importFile(fixtureURL, to: local); throw TestFailure(description: "Invalid imports must not replace the local index") }
+        catch InterpretationError.invalidCorpus { }
+        let afterRejectedImport = try InterpretationLibrary(url: local)
+        try require(afterRejectedImport.records.map(\.id) == ["ru"], "A rejected replacement leaves the connected library intact")
+        checked("Interpretation index survives app replacement; restore, non-overwriting migration and invalid-import rollback")
+
         let output: [String: Any] = ["passed": checks.count, "failed": 0, "checks": checks, "engine": chart.engine, "platform": ProcessInfo.processInfo.operatingSystemVersionString, "timestamp": ISO8601DateFormatter().string(from: Date())]
         print(String(decoding: try JSONSerialization.data(withJSONObject: output, options: [.prettyPrinted, .sortedKeys]), as: UTF8.self))
     }

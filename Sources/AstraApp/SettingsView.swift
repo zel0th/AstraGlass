@@ -38,7 +38,7 @@ struct SettingsView: View {
             Divider()
             VStack(alignment: .leading, spacing: 12) {
                 Text(L10n.text("Библиотека трактовок", "Interpretation library")).font(.headline)
-                Button(L10n.text("Импортировать библиотеку JSON…", "Import JSON library…")) { model.importLibrary() }
+                Button(L10n.text("Подключить тексты…", "Connect texts…")) { model.importLibrary() }
                 if !InterpretationPack.available.isEmpty {
                     Picker(L10n.text("Набор текстов", "Text collection"), selection: Binding(get: { model.interpretationPack }, set: { model.selectInterpretationPack($0) })) {
                         ForEach(InterpretationPack.available) { pack in Text(pack.title).tag(pack) }
@@ -46,7 +46,7 @@ struct SettingsView: View {
                 }
                 Text(L10n.text("\(model.library?.records.count ?? 0) разделов из \(model.library?.sources.count ?? 0) источников. Выбранный набор используется в трактовках карты, библиотеке и PDF.", "\(model.library?.records.count ?? 0) sections from \(model.library?.sources.count ?? 0) sources. The selected collection is used in chart interpretations, the library and PDF."))
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Text(L10n.text("В трактовках, библиотеке и PDF показываются русскоязычные разделы. Свой набор появится в списке после успешного импорта.", "Interpretations, the library and PDF show Russian sections. Your own collection appears after a successful import."))
+                Text(L10n.text("Можно выбрать interpretations.json или прежнюю личную копию AstraGlass.app. Подключённые тексты хранятся отдельно от приложения и сохраняются при его замене.", "Choose interpretations.json or a previous personal AstraGlass.app. Connected texts are stored separately and remain available when you replace the app."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)

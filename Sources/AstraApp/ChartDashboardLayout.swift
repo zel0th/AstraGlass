@@ -5,7 +5,7 @@ import SwiftUI
 /// no upper limit on the chart's diameter: ChartWheel fits its available area.
 struct ChartDashboardLayout: Layout {
     var viewportHeight: CGFloat
-    private let gap: CGFloat = 20
+    private let gap: CGFloat = 8
     private let minimumChartHeight: CGFloat = 320
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

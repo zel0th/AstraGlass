@@ -1,6 +1,6 @@
 # AstraGlass — continuation checkpoint
 
-Updated: 11 December 2026 (Moscow). Version **0.3.7**.
+Updated: 11 December 2026 (Moscow). Published: **0.3.7**. In verification: **0.3.8**.
 
 ## Repository and authorization
 - Continue this repository, not the old AstrologMac project.
@@ -17,6 +17,12 @@ Updated: 11 December 2026 (Moscow). Version **0.3.7**.
 - Local Podvodny corpus: 823 sections / 4 documents. Russian-only lookup/search/PDF; absent custom corpus hidden.
 - Txt3 remains retired: hidden from settings, excluded by build whitelist and package validators; original kept only in PrivateCorpus.
 - Responsive ChartDashboardLayout, proportional glyph scaling, bottom summary strip; inspector default 800, resizable 360–1200.
+
+## 0.3.8 candidate
+- Natal wheel uses a single ordered row of smaller unboxed glyphs. Dense placements fan out from true positions while aspect vertices stay unchanged. Conjunction controls keep their size.
+- Removed dashboard heading and low-value hints; tighter summary yields more space to the wheel. The built-in font now contains an app-specific Charon mark.
+- A personal bundle preserves its corpus in Application Support for upgrades. Public builds remain corpus-free. The inspector can import the index or restore it from an older personal .app.
+- Linux: verified localization catalogs, glyph generation and patch whitespace; run `scripts/test-resources.sh`, `scripts/test.sh`, `scripts/test-workspace.sh`, `scripts/test-pdf.sh` and inspect the packaged native UI on macOS 27 before publishing. See RELEASE-0.3.8.md.
 
 ## 0.3.7 changes
 - The existing comparison cards identify the outer primary and inner second chart or transit date in RU/EN. Planet rendering is unchanged.

@@ -90,11 +90,14 @@ public struct InterpretationLibrary: Sendable {
     }
 
     public init(url: URL) throws {
-        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        guard size < 256_000_000 else { throw InterpretationError.invalidCorpus(L10n.text("Файл превышает 256 МБ.", "The file exceeds 256 MB.")) }
+        try self.init(data: Self.indexData(at: url))
+    }
+
+    private init(data: Data) throws {
+        guard data.count < 256_000_000 else { throw InterpretationError.invalidCorpus(L10n.text("Файл превышает 256 МБ.", "The file exceeds 256 MB.")) }
         let corpus: Corpus
         do {
-            corpus = try JSONDecoder().decode(Corpus.self, from: Data(contentsOf: url))
+            corpus = try JSONDecoder().decode(Corpus.self, from: data)
         } catch {
             throw InterpretationError.invalidCorpus(error.localizedDescription)
         }
@@ -165,14 +168,55 @@ public struct InterpretationLibrary: Sendable {
         return try InterpretationLibrary(url: url)
     }
 
-    /// Validates before replacing the owner's persistent local index.
-    public static func importFile(_ url: URL) throws -> InterpretationLibrary {
-        let library = try InterpretationLibrary(url: url)
-        let destination = userCorpusURL
+    /// Reuses a local index after an upgrade. A personal build with a bundled
+    /// library seeds it once, without overwriting an explicitly imported index.
+    /// The caller can still use the embedded copy when local storage is unavailable.
+    @discardableResult
+    public static func preserveEmbeddedIndex(_ url: URL, at destination: URL = userCorpusURL) throws -> Bool {
+        guard !FileManager.default.fileExists(atPath: destination.path) else { return false }
+        let data = try indexData(at: url)
+        _ = try InterpretationLibrary(data: data)
+        let folder = destination.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let temporary = folder.appendingPathComponent(".interpretations-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        try data.write(to: temporary, options: .withoutOverwriting)
+        do {
+            // Publish the completed file with an exclusive hard link; an
+            // import written concurrently by another app process wins.
+            try FileManager.default.linkItem(at: temporary, to: destination)
+        } catch {
+            if FileManager.default.fileExists(atPath: destination.path) { return false }
+            throw error
+        }
+        return true
+    }
+
+    /// Imports a JSON index or restores it directly from an owner-selected
+    /// personal AstraGlass.app. Does not launch the app or search other folders.
+    public static func importFile(_ url: URL, to destination: URL = userCorpusURL) throws -> InterpretationLibrary {
+        let source: URL
+        if url.pathExtension.caseInsensitiveCompare("app") == .orderedSame {
+            source = url.appendingPathComponent("Contents/Resources/interpretations.json")
+            guard FileManager.default.fileExists(atPath: source.path) else {
+                throw InterpretationError.invalidCorpus(L10n.text("В выбранной копии приложения нет встроенных текстов. Выберите личную сборку или файл interpretations.json.", "The selected app has no embedded texts. Choose a personal build or an interpretations.json file."))
+            }
+        } else {
+            source = url
+        }
+        let data = try indexData(at: source)
+        let library = try InterpretationLibrary(data: data)
         try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let data = try Data(contentsOf: url)
         try data.write(to: destination, options: .atomic)
         return library
+    }
+
+    private static func indexData(at url: URL) throws -> Data {
+        let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+        guard values.isRegularFile == true, let size = values.fileSize, size < 256_000_000 else {
+            throw InterpretationError.invalidCorpus(L10n.text("Нужен файл индекса размером менее 256 МБ.", "An index file smaller than 256 MB is required."))
+        }
+        return try Data(contentsOf: url)
     }
 
     public func search(_ query: String, category: String? = nil, limit: Int = 100) -> [InterpretationRecord] {

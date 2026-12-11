@@ -85,8 +85,16 @@ struct InterpretationInspector: View {
                 }
             }.frame(maxWidth:.infinity,alignment:.leading).padding(23)
             Divider()
-            if model.relevantPassages.isEmpty {
-                EmptyPanel(title: L10n.text("Выберите элемент карты"), description: model.library == nil ? L10n.text("Добавьте индекс текстов в настройках приложения.") : L10n.text("Для этой точки нет отдельной главы в загруженных книгах."), symbol: "text.book.closed").padding()
+            if model.library == nil {
+                ContentUnavailableView {
+                    Label(L10n.text("Тексты не подключены", "Texts not connected"), systemImage: "text.book.closed")
+                } description: {
+                    Text(L10n.text("В сборке с GitHub нет авторских текстов. Подключите свою библиотеку из файла JSON или прежней личной копии AstraGlass.", "The GitHub build does not include copyrighted texts. Connect your library from a JSON file or a previous personal copy of AstraGlass."))
+                } actions: {
+                    Button(L10n.text("Подключить тексты…", "Connect texts…")) { model.importLibrary(showLibrary: false) }
+                }.padding()
+            } else if model.relevantPassages.isEmpty {
+                EmptyPanel(title: L10n.text("Нет трактовки для этого элемента", "No interpretation for this chart item"), description: L10n.text("Для этой точки нет отдельной главы в загруженных книгах."), symbol: "text.book.closed").padding()
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 25) {

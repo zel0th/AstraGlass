@@ -13,7 +13,7 @@ enum AstroStyle {
     static let signGlyphs = ["♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"]
     static let elementColors: [Color] = [.orange, .green, .cyan, .indigo]
     /// An explicit app palette, independent of a planet's current zodiac sign.
-    /// Selection uses an outline; it never replaces the object's characteristic color.
+    /// Selection never replaces the object's characteristic color.
     static func objectColor(_ id: Int) -> Color {
         switch id {
         case 1, 5, 10, 74: return .red // Sun, Mars, Pluto, Charon
@@ -29,10 +29,9 @@ enum AstroStyle {
         }
     }
     static func name(_ id: Int) -> String { id == 74 ? L10n.text("Харон", "Charon") : planetNames.indices.contains(id) ? planetNames[id] : L10n.text("Объект \(id)", "Object \(id)") }
-    /// Charon has no widely established Unicode astrology glyph; an explicit
-    /// abbreviation avoids a missing-font box or an invented planetary symbol.
+    /// The bundled symbol font assigns Charon an app-specific orbit mark.
     static func glyph(_ id: Int) -> String {
-        if id == 74 { return "Ch" }
+        if id == 74 { return "\u{E000}" }
         return planetGlyphs.indices.contains(id) ? planetGlyphs[id] : "\(id)"
     }
     private static let registeredSymbolFont: String = {

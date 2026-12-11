@@ -14,11 +14,14 @@ enum ChartWheelGeometry {
     /// inside the house ring; a leader preserves each object's exact position.
     static func planetMarkers(positions: [PlanetPosition], asc: Double, radius: CGFloat,
                               center: CGPoint, secondary: Bool = false, comparison: Bool = false) -> [Int: CGPoint] {
+        if !comparison {
+            return natalMarkers(positions: positions, asc: asc, radius: radius, center: center)
+        }
         var placed: [Int: CGPoint] = [:]
-        let lanes: [CGFloat] = comparison ? [secondary ? 0.425 : 0.575] : [0.575, 0.44]
+        let lanes: [CGFloat] = [secondary ? 0.425 : 0.575]
         let scale = max(0.8, radius / 262)
-        let width = (comparison ? 24.0 : 34.0) * scale
-        let height = (comparison ? 28.0 : 40.0) * scale
+        let width = 24.0 * scale
+        let height = 28.0 * scale
         for planet in positions.sorted(by: { $0.longitude == $1.longitude ? $0.id < $1.id : $0.longitude < $1.longitude }) {
             var candidates: [CGPoint] = []
             for offset in stride(from: 0.0, through: 180, by: 3) {
@@ -35,6 +38,73 @@ enum ChartWheelGeometry {
                 ?? candidates.max { distance($0) < distance($1) }
         }
         return placed
+    }
+
+    static let natalMarkerLane: CGFloat = 0.605
+
+    static func natalGlyphScale(_ radius: CGFloat) -> CGFloat {
+        min(1.2, max(0.72, radius / 262))
+    }
+
+    /// Keep a single ordered row near the house ring. Regress the sorted
+    /// angular offsets with a minimum gap, trying each circular seam so a
+    /// stellium crossing 0° fans out just like one anywhere else.
+    private static func natalMarkers(positions: [PlanetPosition], asc: Double,
+                                     radius: CGFloat, center: CGPoint) -> [Int: CGPoint] {
+        let sorted = positions.sorted {
+            $0.longitude == $1.longitude ? $0.id < $1.id : $0.longitude < $1.longitude
+        }
+        guard !sorted.isEmpty else { return [:] }
+        let n = sorted.count
+        let lane = radius * natalMarkerLane
+        let halfChord = min(1, (30 * natalGlyphScale(radius)) / max(1, 2 * lane))
+        let gap = min(359 / Double(n), 2 * asin(Double(halfChord)) * 180 / .pi)
+        var best: [Int: CGPoint] = [:]
+        var bestCost = Double.infinity
+        for seam in sorted.indices {
+            let ring = Array(sorted[seam...]) + Array(sorted[..<seam])
+            let angles = ring.enumerated().map { index, planet in
+                planet.longitude + (seam + index >= n ? 360 : 0)
+            }
+            var blocks: [(sum: Double, count: Int)] = []
+            for (index, angle) in angles.enumerated() {
+                blocks.append((angle - Double(index) * gap, 1))
+                while blocks.count >= 2 {
+                    let right = blocks[blocks.count - 1]
+                    let left = blocks[blocks.count - 2]
+                    if left.sum / Double(left.count) <= right.sum / Double(right.count) { break }
+                    blocks.removeLast(2)
+                    blocks.append((left.sum + right.sum, left.count + right.count))
+                }
+            }
+            var adjusted: [Double] = []
+            for block in blocks {
+                for _ in 0..<block.count {
+                    adjusted.append(block.sum / Double(block.count) + Double(adjusted.count) * gap)
+                }
+            }
+            guard adjusted[n - 1] - adjusted[0] <= 360 - gap + 0.000001 else { continue }
+            let cost = zip(angles, adjusted).reduce(0.0) { cost, pair in
+                let delta = pair.0 - pair.1
+                return cost + delta * delta
+            }
+            if cost < bestCost {
+                bestCost = cost
+                best = Dictionary(uniqueKeysWithValues: zip(ring, adjusted).map { planet, angle in
+                    (planet.id, point(angle, asc: asc, radius: lane, center: center))
+                })
+            }
+        }
+        if !best.isEmpty { return best }
+        // At tiny proposed sizes even the ideal labels may not fit. Retain
+        // their order and use the least-displaced equally spaced row.
+        let step = 360 / Double(n)
+        let phase = sorted.enumerated().reduce(0.0) { sum, pair in
+            sum + pair.element.longitude - Double(pair.offset) * step
+        } / Double(n)
+        return Dictionary(uniqueKeysWithValues: sorted.enumerated().map { index, planet in
+            (planet.id, point(phase + Double(index) * step, asc: asc, radius: lane, center: center))
+        })
     }
 
     static func point(_ longitude: Double, asc: Double, radius: CGFloat, center: CGPoint) -> CGPoint {

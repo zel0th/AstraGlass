@@ -1,0 +1,83 @@
+name: AstraGlass public macOS build
+on:
+  push:
+    branches: [main, 'release/0.3.8']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: astraglass-public-macos-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify the SDK and run regression tests
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          xcrun --sdk macosx --show-sdk-version
+          swiftc --version
+          test ! -f Resources/interpretations.json
+          python3 scripts/check-localizations.py
+          bash scripts/test.sh
+          bash scripts/test-resources.sh
+          bash scripts/test-workspace.sh
+          bash scripts/test-pdf.sh
+      - name: Package and verify signed public binaries
+        run: |
+          set -euo pipefail
+          bash scripts/package.sh --public
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
+          git archive --format=zip --prefix="AstraGlass-$version/" --output="dist/AstraGlass-$version-source.zip" HEAD
+          cd dist
+          shasum -a 256 ./*.dmg ./*-macOS-arm64.zip ./*-source.zip > SHA256SUMS
+          shasum -a 256 -c SHA256SUMS
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: astraglass-public
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/SHA256SUMS
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: astraglass-public
+          path: dist
+      - name: Publish new 0.3.8 release only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          grep -A1 'CFBundleShortVersionString' Resources/Info.plist | grep -q '<string>0\.3\.8</string>'
+          if gh release view v0.3.8 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Release exists; no files or tags changed.'
+            exit 0
+          fi
+          if git ls-remote --exit-code origin refs/tags/v0.3.8 >/dev/null; then
+            echo 'Tag exists without a release; refusing to publish without review.'
+            exit 1
+          fi
+          (cd dist && shasum -a 256 -c SHA256SUMS)
+          gh release create v0.3.8 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'AstraGlass 0.3.8' --notes-file docs/RELEASE-0.3.8.md dist/*.dmg dist/*.zip dist/SHA256SUMS

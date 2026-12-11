@@ -11,7 +11,7 @@ struct ResourceTests {
         precondition(CTFontManagerRegisterFontsForURL(fontURL as CFURL, .process, nil))
         let font = AstroStyle.symbolNSFont(size: 24)
         precondition(font.fontName == "AstraGlassAstrology", "Must use the bundled symbol font")
-        let text = (AstroStyle.planetGlyphs + AstroStyle.signGlyphs + ["Ch", "℞", "☌", "☍", "□", "△", "✶", "∠"]).joined()
+        let text = (AstroStyle.planetGlyphs + AstroStyle.signGlyphs + [AstroStyle.glyph(74), "℞", "☌", "☍", "□", "△", "✶", "∠"]).joined()
         let codes = Array(text.utf16); var glyphs = [CGGlyph](repeating: 0, count: codes.count)
         precondition(CTFontGetGlyphsForCharacters(font as CTFont, codes, &glyphs, codes.count) && !glyphs.contains(0), "No missing astrology glyphs")
         precondition(AstroStyle.glyph(10) == "⯓", "Traditional Pluto glyph")
@@ -51,6 +51,7 @@ struct ResourceTests {
         precondition(AstroStyle.aspectColor(180) == Color(red: 0.72, green: 0.52, blue: 0.94))
         precondition(ChartWheelGeometry.houseOuter - ChartWheelGeometry.houseInner < 0.11)
         precondition(ChartWheelGeometry.houseOuter < ChartWheelGeometry.zodiacInner)
+        precondition(AstroStyle.glyph(74) == "\u{E000}", "Tailored Charon mark")
         // All glyph rectangles must be inside the houses, including a dense cluster
         // crossing Aries and the maximum supported number of bodies in two rows.
         let cluster = ChartPreferences.objectIDs.enumerated().map { index, id in
@@ -62,17 +63,30 @@ struct ResourceTests {
                 let scale = max(0.8, radius / 262)
                 let marks = ChartWheelGeometry.planetMarkers(positions: cluster, asc: 352, radius: radius, center: center, secondary: secondary, comparison: comparison)
                 precondition(marks.count == cluster.count)
-                let halfWidth = (comparison ? 11.0 : 16.0) * scale, halfHeight = (comparison ? 13.0 : 19.0) * scale
+                let halfWidth = (comparison ? 11.0 : 11.5) * scale, halfHeight = (comparison ? 13.0 : 12.0) * scale
                 for (id, mark) in marks {
                     for x in [-halfWidth, halfWidth] { for y in [-halfHeight, halfHeight] {
                         precondition(hypot(mark.x + x - center.x, mark.y + y - center.y) < radius * ChartWheelGeometry.houseInner)
                     } }
                     for (otherID, other) in marks where id != otherID {
-                        precondition(abs(mark.x - other.x) >= (comparison ? 24 : 34) * scale - 0.001 || abs(mark.y - other.y) >= (comparison ? 28 : 40) * scale - 0.001, "Dense planet labels must not overlap")
+                        if comparison {
+                            precondition(abs(mark.x - other.x) >= 24 * scale - 0.001 || abs(mark.y - other.y) >= 28 * scale - 0.001, "Comparison labels must not overlap")
+                        } else {
+                            precondition(hypot(mark.x - other.x, mark.y - other.y) >= 30 * ChartWheelGeometry.natalGlyphScale(radius) - 0.001, "Natal markers must keep their spacing")
+                        }
                     }
                 }
             }
         }
+        // A tight pair across 0° fans out symmetrically; an isolated body
+        // does not move. Input ordering must not change the result.
+        let pair = [(1, 359.0), (2, 1.0), (3, 180.0)].map {
+            PlanetPosition(id: $0.0, longitude: $0.1, latitude: 0, speed: 1, house: 1)
+        }
+        let marks = ChartWheelGeometry.planetMarkers(positions: pair, asc: 0, radius: 300, center: center)
+        precondition(marks == ChartWheelGeometry.planetMarkers(positions: Array(pair.reversed()), asc: 0, radius: 300, center: center))
+        precondition(abs(marks[1]!.y + marks[2]!.y - 2 * center.y) < 0.001)
+        precondition(hypot(marks[3]!.x - center.x - 300 * ChartWheelGeometry.natalMarkerLane, marks[3]!.y - center.y) < 0.001)
         var date = ChartInput(year: 2024, month: 1, day: 31, hour: 23, minute: 59)
         // Hit regions must partition unequal houses, including the Aries wrap,
         // and leave both the aspect field and zodiac band available to other buttons.

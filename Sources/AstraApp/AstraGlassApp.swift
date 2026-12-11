@@ -117,40 +117,39 @@ struct ChartDashboard: View {
     var body: some View {
         GeometryReader { viewport in
         ScrollView {
-            ChartDashboardLayout(viewportHeight: max(0, viewport.size.height - 56)) {
-                VStack(alignment: .leading, spacing: 20) {
-                HStack(alignment: .top) {
-                    SectionHeading(eyebrow: L10n.text("Натальная карта"), title: L10n.text("Геометрия неба"), subtitle: model.calculationSummary)
+            ChartDashboardLayout(viewportHeight: max(0, viewport.size.height - 32)) {
+                VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(model.calculationSummary).font(.caption).foregroundStyle(.secondary)
                     Spacer()
-                    if model.isCalculating { ProgressView().controlSize(.small).padding(.top, 12) }
+                    if model.isCalculating { ProgressView().controlSize(.small) }
                     else { Button { model.section = .planets } label: { Image(systemName: "list.bullet").padding(4) }.buttonStyle(.glass).help(L10n.text("Таблица положений")) }
                 }
                 if model.currentChartID == nil && model.input == ChartInput() && (model.title.hasPrefix("Пример") || model.title.hasPrefix("Example")) { Text(L10n.text("Демонстрационная карта: 1 января 2000, 12:00, Москва. Измените данные для своей карты.")).font(.caption).foregroundStyle(.secondary) }
                 }
                 if let snapshot = model.displaySnapshot {
                     ChartWheel(snapshot: snapshot, selectedPlanet: model.selectedPlanet, select: model.selectPlanet, selectSign: model.selectSign, selectAspect: model.selectAspect, selectHouse: model.selectHouse, selectedAspect: model.selectedAspect, selectedSign: model.selectedSign, selectedHouse: model.selectedHouse)
-                    VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 0) {
                         chartMetric(L10n.text("СОЛНЦЕ"), value: signSummary(snapshot, planet: 1))
-                        Divider().frame(height: 35)
+                        Divider().frame(height: 24)
                         chartMetric(L10n.text("ЛУНА"), value: signSummary(snapshot, planet: 2))
-                        Divider().frame(height: 35)
+                        Divider().frame(height: 24)
                         chartMetric(L10n.text("АСЦЕНДЕНТ"), value: snapshot.houseCusps.first.map { AstroStyle.signNames[AstroStyle.sign($0)] } ?? "—")
-                    }.padding(.vertical, 18).background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 16))
+                    }.padding(.vertical, 6).background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
                     if !model.unavailableObjectNames.isEmpty {
                         Text(L10n.text("Недоступны без дополнительных эфемерид: ", "Additional ephemerides required: ") + model.unavailableObjectNames.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
                     }
-                    HStack { Text(L10n.text("Выберите планету, знак, область дома или аспект для трактовки", "Select a planet, sign, house area or aspect for interpretation")); Spacer(); Text(String(format: L10n.text("Расчёт %.0f мс"), model.lastCalculation * 1000)) }.font(.caption2).foregroundStyle(.tertiary)
                     }
                 } else {
                     EmptyPanel(title: model.isCalculating ? L10n.text("Рассчитываем карту") : L10n.text("Карта не рассчитана"), description: L10n.text("Укажите дату, местное время и координаты в данных карты."))
                     Color.clear.frame(height: 0)
                 }
-            }.padding(28)
+            }.padding(.horizontal, 22).padding(.vertical, 16)
         }
         }
     }
-    private func chartMetric(_ label: String, value: String) -> some View { VStack(spacing: 7) { Text(label).font(.system(size: 9, weight: .medium)).tracking(1.3).foregroundStyle(.secondary); Text(value).font(.system(size: 17, weight: .medium, design: .rounded)) }.frame(maxWidth: .infinity) }
+    private func chartMetric(_ label: String, value: String) -> some View { VStack(spacing: 3) { Text(label).font(.system(size: 9, weight: .medium)).tracking(1.3).foregroundStyle(.secondary); Text(value).font(.system(size: 14, weight: .medium, design: .rounded)) }.frame(maxWidth: .infinity) }
     private func signSummary(_ snapshot: ChartSnapshot, planet: Int) -> String { snapshot.positions.first { $0.id == planet }.map { AstroStyle.signNames[$0.sign] } ?? "—" }
 }
 

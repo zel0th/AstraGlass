@@ -39,6 +39,24 @@ for char in ''.join(chr(i) for i in range(32,127)) + '∠°′−':
     add(ord(char), base, char)
 for char, original in mapping.items():
     add(ord(char), astro, original)
+# U+E000 is an app-specific moon/orbit mark for Charon, not a Unicode standard.
+# Use an original outline so the same mark appears in settings, wheel and PDF.
+from math import cos, sin, tau
+
+def ellipse(pen, x, y, rx, ry, reverse=False):
+    for i in range(32):
+        angle = tau * i / 32 * (-1 if reverse else 1)
+        point = (round(x + rx * cos(angle)), round(y + ry * sin(angle)))
+        (pen.moveTo if i == 0 else pen.lineTo)(point)
+    pen.closePath()
+
+pen = TTGlyphPen(None)
+ellipse(pen, 350, 370, 227, 225, reverse=True)
+ellipse(pen, 350, 370, 176, 174)
+ellipse(pen, 618, 640, 83, 83, reverse=True)
+outlines['uE000'] = pen.glyph()
+metrics['uE000'] = (800, 123)
+cmap[0xE000] = 'uE000'
 pen = TTGlyphPen(None); outlines['.notdef'] = pen.glyph(); metrics['.notdef'] = (600,0)
 builder = FontBuilder(1000, isTTF=True)
 builder.setupGlyphOrder(['.notdef'] + sorted(n for n in outlines if n != '.notdef'))
@@ -51,5 +69,9 @@ builder.setupNameTable({'familyName':'AstraGlass Astrology', 'styleName':'Regula
     'licenseDescription':'SIL Open Font License 1.1; DejaVu/Bitstream notices also apply to ASCII outlines.'})
 builder.setupOS2(sTypoAscender=1100, sTypoDescender=-300, usWinAscent=1100, usWinDescent=300)
 builder.setupPost(); builder.setupMaxp()
+# Keep regeneration deterministic on other computers.
+builder.font['head'].created = astro['head'].created
+builder.font['head'].modified = astro['head'].modified
+builder.font.recalcTimestamp = False
 builder.save(ROOT / 'AstraGlassAstrology.ttf')
-print('AstraGlassAstrology.ttf:', len(cmap), 'glyphs; traditional Pluto U+2BD3 included')
+print('AstraGlassAstrology.ttf:', len(cmap), 'glyphs; traditional Pluto U+2BD3 and Charon U+E000 included')

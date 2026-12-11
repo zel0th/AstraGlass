@@ -82,15 +82,29 @@ final class WorkspaceModel: ObservableObject {
     init(engine: AstrologEngine = AstrologEngine(), databaseURL: URL = ChartDatabase.defaultURL) {
         self.engine = engine
         self.chartDatabase = ChartDatabase(url: databaseURL)
-        let preferred = InterpretationPack(rawValue: UserDefaults.standard.string(forKey: "interpretationPack") ?? "podvodny") ?? .podvodny
-        interpretationPack = InterpretationPack.available.contains(preferred) ? preferred : (InterpretationPack.available.first ?? .podvodny)
-        do { library = try InterpretationLibrary.load(interpretationPack) }
-        catch InterpretationError.missingCorpus {
-            // The public distribution intentionally starts without private books.
-            // The inspector and settings already explain how to import them.
-            library = nil
+        let preferred = UserDefaults.standard.string(forKey: "interpretationPack").flatMap { InterpretationPack(rawValue: $0) }
+        let bundledURL = InterpretationPack.podvodny.url
+        if let bundledURL {
+            do {
+                try InterpretationLibrary.preserveEmbeddedIndex(bundledURL)
+            } catch {
+                // A failed copy must not prevent use of the embedded library.
+                errorMessage = L10n.text("Не удалось сохранить встроенные тексты для будущих обновлений: ", "Unable to preserve embedded texts for future updates: ") + error.localizedDescription
+            }
         }
-        catch { errorMessage = L10n.text("Не удалось открыть тексты: ", "Unable to open texts: ") + error.localizedDescription }
+        let available = InterpretationPack.available
+        let preferenceOrder: [InterpretationPack?] = [preferred, .custom, .podvodny]
+        let candidates = preferenceOrder.compactMap { $0 }
+        var attempted = Set<InterpretationPack>()
+        for pack in candidates where available.contains(pack) && attempted.insert(pack).inserted {
+            do {
+                library = try InterpretationLibrary.load(pack)
+                interpretationPack = pack
+                break
+            } catch {
+                errorMessage = L10n.text("Не удалось открыть тексты: ", "Unable to open texts: ") + error.localizedDescription
+            }
+        }
         reloadCharts()
         AppProfiler.startIfRequested()
     }
@@ -347,8 +361,12 @@ final class WorkspaceModel: ObservableObject {
         }
     }
 
-    func importLibrary() {
-        let panel = NSOpenPanel(); panel.allowedContentTypes = [.json]; panel.title = L10n.text("Импортировать тексты трактовок")
+    func importLibrary(showLibrary: Bool = true) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json, .applicationBundle]
+        panel.allowsMultipleSelection = false
+        panel.title = L10n.text("Подключить тексты трактовок", "Connect interpretation texts")
+        panel.message = L10n.text("Выберите interpretations.json или предыдущую личную копию AstraGlass.app со встроенными текстами.", "Choose interpretations.json or an earlier personal copy of AstraGlass.app with embedded texts.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             let imported = try InterpretationLibrary.importFile(url)
@@ -357,7 +375,7 @@ final class WorkspaceModel: ObservableObject {
             UserDefaults.standard.set(InterpretationPack.custom.rawValue, forKey: "interpretationPack")
             libraryCategory = "Все"
             librarySearch = ""
-            section = .library
+            if showLibrary { section = .library }
         } catch { errorMessage = L10n.text("Не удалось открыть тексты: ", "Unable to open texts: ") + error.localizedDescription }
     }
 

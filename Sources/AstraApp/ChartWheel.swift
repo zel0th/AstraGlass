@@ -137,9 +137,9 @@ struct ChartWheel: View {
                     .accessibilityHint(L10n.text("Открыть описание знака", "Open the zodiac sign description"))
                 }
 
-                planetButtons(visiblePlanets, markers: markers, labelScale: labelScale, secondary: false)
+                planetButtons(visiblePlanets, markers: markers, labelScale: isComparison ? labelScale : ChartWheelGeometry.natalGlyphScale(radius), secondary: false)
                 if let secondarySnapshot {
-                    planetButtons(secondarySnapshot.positions, markers: secondaryMarkers, labelScale: labelScale, secondary: true)
+                    planetButtons(secondarySnapshot.positions, markers: secondaryMarkers, labelScale: isComparison ? labelScale : ChartWheelGeometry.natalGlyphScale(radius), secondary: true)
                 }
             }
         }
@@ -225,7 +225,12 @@ struct ChartWheel: View {
             // Use the exact aspect vertex, including when a crowded glyph is displaced.
             let anchor = point(planet.longitude, radius: radius * aspectRadius, center: center)
             if let marker = markers[planet.id] {
-                var leader = Path(); leader.move(to: anchor); leader.addLine(to: marker)
+                let dx = marker.x - anchor.x, dy = marker.y - anchor.y
+                let length = hypot(dx, dy)
+                let inset = (isComparison ? 10 * max(0.8, radius / 262) : 11 * ChartWheelGeometry.natalGlyphScale(radius))
+                let fraction = length > 0 ? max(0, 1 - inset / length) : 0
+                let end = CGPoint(x: anchor.x + dx * fraction, y: anchor.y + dy * fraction)
+                var leader = Path(); leader.move(to: anchor); leader.addLine(to: end)
                 context.stroke(leader, with: .color(AstroStyle.objectColor(planet.id).opacity(0.45)), style: StrokeStyle(lineWidth: 0.6, dash: secondary ? [2, 2] : []))
             }
             let dot = Path(ellipseIn: CGRect(x: anchor.x-1.7, y: anchor.y-1.7, width: 3.4, height: 3.4))
@@ -239,7 +244,7 @@ struct ChartWheel: View {
             let selected = secondary ? selectedSecondaryPlanet == planet.id : selectedPlanet == planet.id
             Button { if secondary { selectSecondary(planet.id) } else { select(planet.id) } } label: {
                 Text(AstroStyle.glyph(planet.id))
-                    .font(AstroStyle.symbolFont(size: (isComparison ? 16 : 22) * labelScale))
+                    .font(AstroStyle.symbolFont(size: (isComparison ? 16 : 16.5) * labelScale))
                     .overlay(alignment: .bottomTrailing) {
                         if planet.isRetrograde {
                             Text("℞")
@@ -248,14 +253,13 @@ struct ChartWheel: View {
                         }
                     }
                 .foregroundStyle(AstroStyle.objectColor(planet.id))
-                .frame(width: (isComparison ? 22 : 32) * labelScale, height: (isComparison ? 24 : 32) * labelScale)
-                .background(.background.opacity(0.85), in: RoundedRectangle(cornerRadius: 7))
-                .background(selected ? AstroStyle.objectColor(planet.id).opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 7))
-                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(AstroStyle.objectColor(planet.id).opacity(selected ? 0.9 : secondary ? 0.35 : 0), style: StrokeStyle(lineWidth: selected ? 1.5 : 0.7, dash: secondary ? [2, 2] : [])))
-                .contentShape(RoundedRectangle(cornerRadius: 7))
+                .shadow(color: selected ? AstroStyle.objectColor(planet.id).opacity(0.5) : .clear, radius: 3)
+                .frame(width: (isComparison ? 22 : 23) * labelScale, height: 24 * labelScale)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .position(markers[planet.id] ?? .zero)
+            .accessibilityAddTraits(selected ? .isSelected : [])
             .help(planetDescription(planet, secondary: secondary))
             .accessibilityLabel(planetDescription(planet, secondary: secondary))
             .accessibilityHint(L10n.text("Открыть трактовку планеты", "Open the object interpretation"))
