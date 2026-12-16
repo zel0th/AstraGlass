@@ -154,34 +154,41 @@ private struct InspectorAspectRow: View {
     let open: () -> Void
     @StoredState private var hovered = false
 
-    var body: some View {
-        let first = (comparison ? "① " : "") + AstroStyle.name(aspect.first)
-        let second = (comparison ? "② " : "") + AstroStyle.name(aspect.second)
-        let name = AstroStyle.aspectName(aspect.angle)
+    private var first: String { (comparison ? "① " : "") + AstroStyle.name(aspect.first) }
+    private var second: String { (comparison ? "② " : "") + AstroStyle.name(aspect.second) }
+    private var name: String { AstroStyle.aspectName(aspect.angle) }
+    private var orb: String { String(format: L10n.text("Орбис %.2f°"), abs(aspect.orb)) }
+
+    private var symbol: some View {
         let color = AstroStyle.aspectColor(aspect.angle)
-        let orb = String(format: L10n.text("Орбис %.2f°"), abs(aspect.orb))
-        Button(action: open) {
-            HStack(spacing: 12) {
-                Text(AstroStyle.aspectGlyph(aspect.angle))
-                    .font(AstroStyle.symbolFont(size: 23)).foregroundStyle(color)
-                    .frame(width: 36, height: 36)
-                    .background(color.opacity(0.10), in: Circle())
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(first + " — " + second).font(.headline)
-                    Text(name).font(.subheadline).foregroundStyle(.secondary)
-                }.multilineTextAlignment(.leading)
-                Spacer(minLength: 2)
-                Text(orb).font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
-                Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-            }
-            .padding(.horizontal, 10).padding(.vertical, 9)
-            .background(hovered ? AstroStyle.accent.opacity(0.09) : Color.clear, in: RoundedRectangle(cornerRadius: 9))
-            .contentShape(Rectangle())
+        return Text(AstroStyle.aspectGlyph(aspect.angle))
+            .font(AstroStyle.symbolFont(size: 23)).foregroundStyle(color)
+            .frame(width: 36, height: 36)
+            .background(color.opacity(0.10), in: Circle())
+    }
+
+    private var row: some View {
+        HStack(spacing: 12) {
+            symbol
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(first) — \(second)").font(.headline)
+                Text(name).font(.subheadline).foregroundStyle(.secondary)
+            }.multilineTextAlignment(.leading)
+            Spacer(minLength: 2)
+            Text(orb).font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+            Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
         }
-        .buttonStyle(.plain)
-        .onHover { hovered = $0 }
-        .accessibilityLabel(first + " · " + name + " · " + second + " · " + orb)
-        .accessibilityHint(L10n.text("Открыть трактовку аспекта", "Open the aspect interpretation"))
+        .padding(.horizontal, 10).padding(.vertical, 9)
+        .background(hovered ? AstroStyle.accent.opacity(0.09) : Color.clear, in: RoundedRectangle(cornerRadius: 9))
+        .contentShape(Rectangle())
+    }
+
+    var body: some View {
+        Button(action: open) { row }
+            .buttonStyle(.plain)
+            .onHover { hovered = $0 }
+            .accessibilityLabel("\(first) · \(name) · \(second) · \(orb)")
+            .accessibilityHint(L10n.text("Открыть трактовку аспекта", "Open the aspect interpretation"))
     }
 }
 
