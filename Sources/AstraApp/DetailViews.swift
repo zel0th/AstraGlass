@@ -49,6 +49,144 @@ struct AspectTableView: View {
 
 struct InterpretationInspector: View {
     @ObservedObject var model: WorkspaceModel
+    @StoredState private var returnID: ChartAspect.ID?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if model.showsAspectList {
+                InspectorAspectList(model: model, returnID: $returnID)
+            } else {
+                if model.hasAspectBrowser {
+                    Button {
+                        returnID = model.inspectedAspect?.id
+                        model.returnToAspectList()
+                    } label: {
+                        Label(L10n.text("К списку аспектов", "Back to aspects"), systemImage: "chevron.backward")
+                    }
+                    .padding(.horizontal, 23).padding(.top, 18)
+                }
+                InterpretationDetail(model: model)
+                    .id(model.inspectedAspect?.id)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(nsColor: .textBackgroundColor).opacity(0.35))
+    }
+}
+
+private struct InspectorAspectList: View {
+    @ObservedObject var model: WorkspaceModel
+    @Binding var returnID: ChartAspect.ID?
+
+    var body: some View {
+        let aspects = model.inspectorAspects
+        let comparison = model.isComparisonSection
+        let loading = comparison ? model.reportIsRunning : model.isCalculating
+        let ready = comparison ? model.comparisonIsVisible : model.snapshot != nil
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(comparison ? L10n.text("Межкартные аспекты", "Cross-chart aspects") : L10n.text("Аспекты карты"))
+                        .font(.system(size: 23, weight: .medium, design: .serif))
+                    Spacer(minLength: 6)
+                    if ready {
+                        Text(aspects.count, format: .number)
+                            .font(.callout.weight(.semibold)).monospacedDigit()
+                            .padding(.horizontal, 9).padding(.vertical, 3)
+                            .background(AstroStyle.accent.opacity(0.12), in: Capsule())
+                    }
+                }
+                if comparison && ready {
+                    Text("① " + model.title + " · ② " + model.secondaryTitle)
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if !aspects.isEmpty {
+                    Text(L10n.text("Сначала самые точные. Выберите аспект, чтобы прочитать трактовку.",
+                                   "Closest aspects first. Select one to read its interpretation."))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+            }.padding(.horizontal, 22).padding(.vertical, 18)
+            Divider()
+            if loading {
+                ProgressView(L10n.text("Расчёт")).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if !ready {
+                EmptyPanel(title: L10n.text("Карта ещё не построена", "Chart not calculated"),
+                           description: L10n.text("Запустите расчёт, чтобы увидеть аспекты.", "Calculate the chart to see its aspects."),
+                           symbol: "circle.hexagongrid")
+            } else if aspects.isEmpty {
+                EmptyPanel(title: L10n.text("Нет аспектов", "No aspects"),
+                           description: L10n.text("Проверьте выбор объектов и видов аспектов в настройках.",
+                                                  "Check the enabled objects and aspect types in Settings."),
+                           symbol: "point.3.connected.trianglepath.dotted")
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(aspects) { aspect in
+                                InspectorAspectRow(aspect: aspect, comparison: comparison) {
+                                    model.openInspectorAspect(aspect)
+                                }
+                            }
+                        }.padding(.horizontal, 12).padding(.vertical, 6)
+                    }
+                    .onAppear {
+                        if let id = returnID {
+                            proxy.scrollTo(id, anchor: .center)
+                            returnID = nil
+                        }
+                    }
+                }
+                if model.library == nil {
+                    Divider()
+                    Button { model.importLibrary(showLibrary: false) } label: {
+                        Label(L10n.text("Подключить тексты…", "Connect texts…"), systemImage: "text.book.closed")
+                    }
+                    .padding(.horizontal, 22).padding(.vertical, 14)
+                }
+            }
+        }
+    }
+}
+
+private struct InspectorAspectRow: View {
+    let aspect: ChartAspect
+    let comparison: Bool
+    let open: () -> Void
+    @StoredState private var hovered = false
+
+    var body: some View {
+        let first = (comparison ? "① " : "") + AstroStyle.name(aspect.first)
+        let second = (comparison ? "② " : "") + AstroStyle.name(aspect.second)
+        let name = AstroStyle.aspectName(aspect.angle)
+        let color = AstroStyle.aspectColor(aspect.angle)
+        let orb = String(format: L10n.text("Орбис %.2f°"), abs(aspect.orb))
+        Button(action: open) {
+            HStack(spacing: 12) {
+                Text(AstroStyle.aspectGlyph(aspect.angle))
+                    .font(AstroStyle.symbolFont(size: 23)).foregroundStyle(color)
+                    .frame(width: 36, height: 36)
+                    .background(color.opacity(0.10), in: Circle())
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(first + " — " + second).font(.headline)
+                    Text(name).font(.subheadline).foregroundStyle(.secondary)
+                }.multilineTextAlignment(.leading)
+                Spacer(minLength: 2)
+                Text(orb).font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 9)
+            .background(hovered ? AstroStyle.accent.opacity(0.09) : Color.clear, in: RoundedRectangle(cornerRadius: 9))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .accessibilityLabel(first + " · " + name + " · " + second + " · " + orb)
+        .accessibilityHint(L10n.text("Открыть трактовку аспекта", "Open the aspect interpretation"))
+    }
+}
+
+private struct InterpretationDetail: View {
+    @ObservedObject var model: WorkspaceModel
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
@@ -85,6 +223,7 @@ struct InterpretationInspector: View {
                 }
             }.frame(maxWidth:.infinity,alignment:.leading).padding(23)
             Divider()
+            let passages = model.relevantPassages
             if model.library == nil {
                 ContentUnavailableView {
                     Label(L10n.text("Тексты не подключены", "Texts not connected"), systemImage: "text.book.closed")
@@ -93,18 +232,24 @@ struct InterpretationInspector: View {
                 } actions: {
                     Button(L10n.text("Подключить тексты…", "Connect texts…")) { model.importLibrary(showLibrary: false) }
                 }.padding()
-            } else if model.relevantPassages.isEmpty {
-                EmptyPanel(title: L10n.text("Нет трактовки для этого элемента", "No interpretation for this chart item"), description: L10n.text("Для этой точки нет отдельной главы в загруженных книгах."), symbol: "text.book.closed").padding()
+            } else if passages.isEmpty {
+                if model.inspectedAspect != nil {
+                    EmptyPanel(title: L10n.text("Нет трактовки для этого аспекта", "No interpretation for this aspect"),
+                               description: L10n.text("В подключённой библиотеке нет подходящего раздела.",
+                                                      "The connected library has no matching passage."),
+                               symbol: "text.book.closed").padding()
+                } else {
+                    EmptyPanel(title: L10n.text("Нет трактовки для этого элемента", "No interpretation for this chart item"), description: L10n.text("Для этой точки нет отдельной главы в загруженных книгах."), symbol: "text.book.closed").padding()
+                }
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 25) {
-                        if model.selectedAspect != nil && model.interpretationPack == .podvodny { Text(L10n.text("В книгах описаны проявления аспекта для каждой планеты отдельно. Ниже приведены эти авторские разделы.")).font(.caption).foregroundStyle(.secondary) }
-                        ForEach(model.relevantPassages) { record in SourcePassageView(record: record); Divider() }
+                        if model.inspectedAspect != nil && model.interpretationPack == .podvodny { Text(L10n.text("В книгах описаны проявления аспекта для каждой планеты отдельно. Ниже приведены эти авторские разделы.")).font(.caption).foregroundStyle(.secondary) }
+                        ForEach(passages) { record in SourcePassageView(record: record); Divider() }
                     }.padding(23)
                 }
             }
         }.frame(maxHeight: .infinity, alignment: .top)
-            .background(Color(nsColor: .textBackgroundColor).opacity(0.35))
     }
 }
 

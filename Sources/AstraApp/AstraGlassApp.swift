@@ -128,7 +128,7 @@ struct ChartDashboard: View {
                 if model.currentChartID == nil && model.input == ChartInput() && (model.title.hasPrefix("Пример") || model.title.hasPrefix("Example")) { Text(L10n.text("Демонстрационная карта: 1 января 2000, 12:00, Москва. Измените данные для своей карты.")).font(.caption).foregroundStyle(.secondary) }
                 }
                 if let snapshot = model.displaySnapshot {
-                    ChartWheel(snapshot: snapshot, selectedPlanet: model.selectedPlanet, select: model.selectPlanet, selectSign: model.selectSign, selectAspect: model.selectAspect, selectHouse: model.selectHouse, selectedAspect: model.selectedAspect, selectedSign: model.selectedSign, selectedHouse: model.selectedHouse)
+                    ChartWheel(snapshot: snapshot, selectedPlanet: model.selectedPlanet ?? 0, select: model.selectPlanet, selectSign: model.selectSign, selectAspect: model.selectAspect, selectHouse: model.selectHouse, selectedAspect: model.selectedAspect, selectedSign: model.selectedSign, selectedHouse: model.selectedHouse)
                     VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 0) {
                         chartMetric(L10n.text("СОЛНЦЕ"), value: signSummary(snapshot, planet: 1))

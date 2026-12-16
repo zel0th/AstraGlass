@@ -44,9 +44,7 @@ struct ChartWheel: View {
     private var isComparison: Bool { secondarySnapshot != nil }
     private var aspectRadius: CGFloat { isComparison ? 0.29 : 0.43 }
     private var visibleAspects: [ChartAspect] {
-        if isComparison { return comparisonAspects }
-        let ids = Set(snapshot.positions.map(\.id))
-        return snapshot.aspects.filter { ids.contains($0.first) && ids.contains($0.second) }
+        isComparison ? comparisonAspects : snapshot.visibleAspects
     }
 
     var body: some View {

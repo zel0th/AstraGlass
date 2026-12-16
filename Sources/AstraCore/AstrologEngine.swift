@@ -99,6 +99,12 @@ public struct ChartSnapshot: Codable, Sendable {
     /// Real angles are distinct from cusps 1 and 10 in some house systems.
     public var ascendant: Double? = nil
     public var midheaven: Double? = nil
+
+    /// A line requires two visible endpoints. Keep the wheel and its inspector in sync.
+    var visibleAspects: [ChartAspect] {
+        let ids = Set(positions.map(\.id))
+        return aspects.filter { ids.contains($0.first) && ids.contains($0.second) }
+    }
 }
 
 /// `first` always belongs to primary; `second` always belongs to secondary.

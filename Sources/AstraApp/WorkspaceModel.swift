@@ -24,12 +24,20 @@ final class WorkspaceModel: ObservableObject {
         didSet { if secondaryPlace != oldValue { invalidateDerivedResults() } }
     }
     @Published var snapshot: ChartSnapshot?
-    @Published var selectedPlanet = 1
+    @Published var selectedPlanet: Int?
     @Published var selectedAspect: ChartAspect?
     @Published var selectedSign: Int?
     @Published var selectedHouse: Int?
     @Published var selectedRecord: InterpretationRecord?
-    @Published var section: AppSection? = .chart
+    @Published var section: AppSection? = .chart {
+        didSet {
+            guard section != oldValue else { return }
+            if isComparisonSection || oldValue == .relationships || oldValue == .transits {
+                selectedSign = nil
+                selectedHouse = nil
+            }
+        }
+    }
     @Published var library: InterpretationLibrary?
     @Published private(set) var interpretationPack: InterpretationPack = .podvodny
     @Published private(set) var savedCharts: [StoredChart] = []
@@ -120,6 +128,64 @@ final class WorkspaceModel: ObservableObject {
     var unavailableObjectNames: [String] { displaySnapshot?.unavailableObjects.map { AstroStyle.name($0) } ?? [] }
     var selectedPosition: PlanetPosition? { snapshot?.positions.first { $0.id == selectedPlanet } }
     var mainPlanets: [PlanetPosition] { snapshot?.positions.filter { (1...10).contains($0.id) } ?? [] }
+    var isComparisonSection: Bool { section == .relationships || section == .transits }
+
+    var hasAspectBrowser: Bool {
+        switch section ?? .chart {
+        case .chart, .planets, .aspects, .relationships, .transits: true
+        default: false
+        }
+    }
+
+    var showsAspectList: Bool {
+        guard hasAspectBrowser else { return false }
+        if isComparisonSection && !comparisonIsVisible { return true }
+        guard selectedHouse == nil && selectedSign == nil else { return false }
+        return isComparisonSection
+            ? comparisonAspect == nil && comparisonPlanet == nil
+            : selectedAspect == nil && selectedPlanet == nil
+    }
+
+    /// Use exactly the active wheel's grid, including minor aspects and
+    /// directed pairs. A pending comparison must never show natal rows.
+    var inspectorAspects: [ChartAspect] {
+        let aspects: [ChartAspect]
+        if isComparisonSection {
+            guard comparisonIsVisible, let comparison else { return [] }
+            aspects = comparison.aspects
+        } else {
+            aspects = displaySnapshot?.visibleAspects ?? []
+        }
+        return aspects.sorted { abs($0.orb) < abs($1.orb) }
+    }
+
+    var inspectedAspect: ChartAspect? {
+        isComparisonSection ? (comparisonIsVisible ? comparisonAspect : nil) : selectedAspect
+    }
+
+    func openInspectorAspect(_ aspect: ChartAspect) {
+        if isComparisonSection {
+            guard comparisonIsVisible else { return }
+            selectComparisonAspect(aspect)
+        } else {
+            selectAspect(aspect)
+        }
+    }
+
+    func returnToAspectList() {
+        selectedSign = nil
+        selectedHouse = nil
+        if isComparisonSection {
+            comparisonPlanet = nil
+            comparisonAspect = nil
+            comparisonSecondarySelected = false
+        } else {
+            selectedPlanet = nil
+            selectedAspect = nil
+        }
+        showInspector = true
+    }
+
     var comparisonIsVisible: Bool {
         (section == .relationships && comparison?.transit == false) || (section == .transits && comparison?.transit == true)
     }
@@ -195,6 +261,7 @@ final class WorkspaceModel: ObservableObject {
         snapshot = nil
         isCalculating = false
         lastCalculation = 0
+        selectedPlanet = nil
         selectedAspect = nil
         selectedHouse = nil
         selectedSign = nil
@@ -226,10 +293,10 @@ final class WorkspaceModel: ObservableObject {
         invalidateGraphic()
     }
 
-    func selectSign(_ index: Int) { selectedSign = index; selectedAspect = nil; selectedHouse = nil; selectedRecord = nil; showInspector = true }
+    func selectSign(_ index: Int) { selectedPlanet = nil; selectedSign = index; selectedAspect = nil; selectedHouse = nil; selectedRecord = nil; showInspector = true }
     func selectPlanet(_ id: Int) { selectedSign = nil; showInspector = true; selectedPlanet = id; selectedAspect = nil; selectedHouse = nil; selectedRecord = nil }
-    func selectAspect(_ value: ChartAspect) { selectedSign = nil; selectedAspect = value; selectedHouse = nil; selectedRecord = nil; showInspector = true }
-    func selectHouse(_ number: Int) { selectedSign = nil; selectedHouse = number; selectedAspect = nil; selectedRecord = nil; showInspector = true }
+    func selectAspect(_ value: ChartAspect) { selectedPlanet = nil; selectedSign = nil; selectedAspect = value; selectedHouse = nil; selectedRecord = nil; showInspector = true }
+    func selectHouse(_ number: Int) { selectedPlanet = nil; selectedSign = nil; selectedHouse = number; selectedAspect = nil; selectedRecord = nil; showInspector = true }
 
     func edit(secondary: Bool = false) { creatingChart = false; editingSecondary = secondary; showEditor = true }
 
@@ -357,6 +424,7 @@ final class WorkspaceModel: ObservableObject {
             title = chart.title
             place = chart.place
             input = chart.input
+            showInspector = true
             calculate()
         }
     }

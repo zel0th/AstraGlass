@@ -1,6 +1,6 @@
 # AstraGlass — continuation checkpoint
 
-Updated 16 December 2026 (Moscow) · **0.3.10**
+Updated 16 December 2026 (Moscow) · **0.3.11**
 
 ## Repository and authorization
 - Continue this repository, not the old AstrologMac project.
@@ -18,11 +18,16 @@ Updated 16 December 2026 (Moscow) · **0.3.10**
 - Txt3 remains retired: hidden from settings, excluded by build whitelist and package validators; original kept only in PrivateCorpus.
 - Responsive ChartDashboardLayout, proportional glyph scaling, bottom summary strip; inspector default 800, resizable 360–1200.
 
+## 0.3.11
+- New and reopened charts show the right-hand aspect list. Rows follow the active wheel, ordered by absolute orb. Synastry and transits use their directed comparison grids.
+- Row and wheel selections share the same interpretation lookup. Back to aspects is available above details, including missing libraries or passages. The ruler and sign palettes are unchanged.
+- Run bash scripts/test-workspace.sh for navigation, filtering and synthetic library checks. No private interpretation data is needed.
+- Public release workflow verifies release/0.3.11 before main. Verify v0.3.11 downloads and SHA256SUMS, then fast-forward gh-pages with site/ only.
+
 ## 0.3.10
 - The shared native wheel pairs each sign with its modern ruler at 68% of the sign font size. Both are upright and anchored in the zodiac band independently of calculated objects. The pair selects the sign and names its ruler in RU/EN.
 - No changes to inner positions, house sectors, axes, aspects, engine or chart data.
 - Resource tests check all twelve rulers at five sizes and five rotations, including sector boundaries and separate click targets.
-- Public release workflow: verify release/0.3.10, then fast-forward main. Verify the new tag, SHA256SUMS and public assets. Publish only site/ to gh-pages.
 
 ## 0.3.9
 - Real ASC–DSC and MC–IC axes use engine angles, not house cusps. A blue dotted line replaces each conjunction badge; the aspect remains selectable.

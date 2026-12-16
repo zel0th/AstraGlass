@@ -69,6 +69,93 @@ struct WorkspaceTests {
         }
     }
 
+    static func checkAspectInspector(engine: AstrologEngine, folder: URL) async throws {
+        let model = WorkspaceModel(engine: engine, databaseURL: folder.appendingPathComponent("inspector.json"))
+        model.library = nil
+        model.showInspector = false
+        model.newChart()
+        try model.commitEditorChart(SavedChart(title: "Test", place: "Moscow", input: ChartInput()), secondary: false)
+        try await waitUntilFinished { model.isCalculating }
+        guard let snapshot = model.displaySnapshot, model.inspectorAspects.count > 1, let aspect = model.inspectorAspects.first else {
+            throw WorkspaceTestFailure(description: "Expected the demonstration chart to have aspects")
+        }
+        let rows = model.inspectorAspects
+        try require(model.showInspector && model.showsAspectList && model.selectedPosition == nil,
+                    "Applying a new chart opens its list without a preselected planet")
+        try require(rows == snapshot.aspects.sorted { abs($0.orb) < abs($1.orb) },
+                    "The inspector must list every visible aspect by absolute orb")
+        model.openInspectorAspect(aspect)
+        try require(!model.showsAspectList && model.inspectedAspect == aspect && model.relevantPassages.isEmpty,
+                    "An absent library must not prevent opening the aspect")
+        model.returnToAspectList()
+        try require(model.showsAspectList && model.inspectedAspect == nil && model.inspectorAspects == rows,
+                    "Back must clear selection and restore the same rows")
+
+        // Use a synthetic library. No author texts are needed in a public build.
+        let angle = Int(aspect.angle.rounded())
+        let pair = "aspect-pair:\(angle):\(min(aspect.first, aspect.second)):\(max(aspect.first, aspect.second))"
+        let record: [String: Any] = [
+            "id":"match", "title":"Проверка аспекта", "originalTitle":"Проверка аспекта", "category":"Аспекты",
+            "body":"Проверка выбора правильной пары объектов в правой панели карты.",
+            "source":"test.txt", "sourceTitle":"Проверка", "sourceSHA256":String(repeating:"0", count:64),
+            "paragraphStart":1, "paragraphEnd":1, "headingLevel":1, "breadcrumbs":[], "keywords":[],
+            "planetIDs":[aspect.first, aspect.second], "signIndices":[], "houseNumbers":[],
+            "aspectAngle":angle, "bindings":[pair]]
+        let index = folder.appendingPathComponent("test-library.json")
+        try JSONSerialization.data(withJSONObject: ["schemaVersion":1, "sources":[], "records":[record]]).write(to: index)
+        model.library = try InterpretationLibrary(url: index)
+        model.openInspectorAspect(aspect)
+        try require(model.relevantPassages.map(\.id) == ["match"], "The row must open its matching library passage")
+        model.returnToAspectList()
+        model.selectAspect(aspect)
+        try require(!model.showsAspectList && model.relevantPassages.map(\.id) == ["match"],
+                    "Wheel and inspector use the same selection and passages")
+        model.selectAspect(rows[1])
+        try require(model.relevantPassages.isEmpty, "A missing interpretation must not reuse the previous one")
+        model.returnToAspectList()
+        model.selectPlanet(1)
+        try require(!model.showsAspectList && model.selectedPosition?.id == 1, "Planet details remain accessible")
+        model.returnToAspectList()
+        model.selectSign(3)
+        try require(!model.showsAspectList && model.selectedSign == 3, "Sign details remain accessible")
+        model.returnToAspectList()
+        model.selectHouse(4)
+        try require(!model.showsAspectList && model.selectedHouse == 4, "House details remain accessible")
+        model.returnToAspectList()
+        model.selectAspect(aspect)
+        model.openStoredChart(model.savedCharts[0])
+        try await waitUntilFinished { model.isCalculating }
+        try require(model.showsAspectList && model.inspectorAspects == rows, "Reopening resets detail navigation")
+
+        for transit in [false, true] {
+            model.section = transit ? .transits : .relationships
+            model.runComparison(transit: transit)
+            try require(model.inspectorAspects.isEmpty, "Never fall back to natal rows during comparison")
+            try await waitUntilFinished { model.reportIsRunning }
+            guard let grid = model.comparison, let item = model.inspectorAspects.first else {
+                throw WorkspaceTestFailure(description: "No comparison rows")
+            }
+            try require(model.showsAspectList && model.inspectorAspects == grid.aspects.sorted { abs($0.orb) < abs($1.orb) },
+                        "Use the complete directed comparison grid")
+            model.openInspectorAspect(item)
+            try require(!model.showsAspectList && model.comparisonAspect == item && model.selectedAspect == nil,
+                        "An inspector row must select the corresponding comparison line")
+            model.returnToAspectList()
+            try require(model.showsAspectList && model.comparisonAspect == nil, "Back restores comparison list")
+        }
+        model.section = .chart
+        model.preferences = ChartPreferences(enabledAspects: Set(1...24))
+        try await waitUntilFinished { model.isCalculating }
+        try require(model.inspectorAspects.contains { ChartPreferences.minorAspectIDs.contains($0.kind) }
+                    && model.inspectorAspects.count == model.displaySnapshot?.aspects.count,
+                    "Include enabled minor aspects alongside major aspects")
+        model.preferences = ChartPreferences(enabledObjects: [1, 2], enabledAspects: [])
+        try await waitUntilFinished { model.isCalculating }
+        try require(model.showsAspectList && model.inspectorAspects.isEmpty, "Respect disabled aspects")
+        model.preferences = .defaults
+        try await waitUntilFinished { model.isCalculating }
+    }
+
     static func main() async {
         do {
             let root = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? FileManager.default.currentDirectoryPath)
@@ -87,6 +174,9 @@ struct WorkspaceTests {
             defer { try? FileManager.default.removeItem(at: dbFolder) }
             try await checkMoscowFold(engine: engine, root: root, databaseURL: dbFolder.appendingPathComponent("moscow.json"))
             checks.append("Moscow 2014-10-26 01:30 +04:00 and +03:00 survive editor save, relaunch and both comparison modes")
+
+            try await checkAspectInspector(engine: engine, folder: dbFolder)
+            checks.append("Aspect inspector: new and reopened charts, library lookup, back navigation, comparisons and filters")
 
             let model = WorkspaceModel(engine: engine, databaseURL: dbFolder.appendingPathComponent("workspace.json"))
             model.errorMessage = nil // Bundled books are optional in this headless harness.
