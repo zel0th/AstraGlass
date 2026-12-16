@@ -11,6 +11,9 @@ enum AstroStyle {
     static let planetGlyphs = ["♁", "☉", "☽", "☿", "♀", "♂", "♃", "♄", "♅", "♆", "⯓", "⚷", "⚳", "⚴", "⚵", "⚶", "☊", "☋", "⚸", "⊗", "\u{E001}", "\u{E002}"]
     static var signNames: [String] { [L10n.text("Овен"), L10n.text("Телец"), L10n.text("Близнецы"), L10n.text("Рак"), L10n.text("Лев"), L10n.text("Дева"), L10n.text("Весы"), L10n.text("Скорпион"), L10n.text("Стрелец"), L10n.text("Козерог"), L10n.text("Водолей"), L10n.text("Рыбы")] }
     static let signGlyphs = ["♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"]
+    /// Modern rulers in zodiac order, Aries through Pisces. These are sign
+    /// attributes, independent of the visible bodies in a calculated chart.
+    static let signRulers = [5, 4, 3, 2, 1, 3, 4, 10, 6, 7, 8, 9]
     static let elementColors: [Color] = [.orange, .green, .cyan, .indigo]
     /// An explicit app palette, independent of a planet's current zodiac sign.
     /// Selection never replaces the object's characteristic color.

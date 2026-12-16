@@ -1,6 +1,6 @@
 # AstraGlass — continuation checkpoint
 
-Updated: 11 December 2026 (Moscow). Published: **0.3.8**. In verification: **0.3.9**.
+Updated 16 December 2026 (Moscow) · **0.3.10**
 
 ## Repository and authorization
 - Continue this repository, not the old AstrologMac project.
@@ -17,6 +17,12 @@ Updated: 11 December 2026 (Moscow). Published: **0.3.8**. In verification: **0.3
 - Local Podvodny corpus: 823 sections / 4 documents. Russian-only lookup/search/PDF; absent custom corpus hidden.
 - Txt3 remains retired: hidden from settings, excluded by build whitelist and package validators; original kept only in PrivateCorpus.
 - Responsive ChartDashboardLayout, proportional glyph scaling, bottom summary strip; inspector default 800, resizable 360–1200.
+
+## 0.3.10
+- The shared native wheel pairs each sign with its modern ruler at 68% of the sign font size. Both are upright and anchored in the zodiac band independently of calculated objects. The pair selects the sign and names its ruler in RU/EN.
+- No changes to inner positions, house sectors, axes, aspects, engine or chart data.
+- Resource tests check all twelve rulers at five sizes and five rotations, including sector boundaries and separate click targets.
+- Public release workflow: verify release/0.3.10, then fast-forward main. Verify the new tag, SHA256SUMS and public assets. Publish only site/ to gh-pages.
 
 ## 0.3.9
 - Real ASC–DSC and MC–IC axes use engine angles, not house cusps. A blue dotted line replaces each conjunction badge; the aspect remains selectable.
@@ -64,14 +70,6 @@ Updated: 11 December 2026 (Moscow). Published: **0.3.8**. In verification: **0.3
 - Selecting a house opens its existing inspector with house/cusp-sign passages and highlights the sector, border and number.
 - House buttons are below planets/signs/aspects; their content shape excludes the center and outer zodiac band. VoiceOver labels included.
 - Previous 0.3.3: selectable conjunction badges, shared aspect colors, house tints, calendar pickers and saved-chart editor chooser remain.
-
-## Validation for 0.3.6
-- Swift 6 optimized arm64 build and relocated natal/comparison/report/graphic checks passed.
-- Resource suite passed: all glyphs/colors, 22 clustered labels per row, house hit regions, calendar and Podvodny corpus.
-- GUI: natal and native synastry inspected; leaders meet aspect vertices, no degree labels, retrograde marks visible; cross-chart opposition selection works.
-- Both DMGs verified: signatures, readonly mounts, relocated calculations, ZIP integrity; public no corpus, personal Podvodny only.
-- Evidence: docs/validation/distribution-0.3.6.json. Release: https://github.com/zel0th/AstraGlass/releases/tag/v0.3.6
-- Prior core/workspace/PDF/localization/performance evidence retained under docs/validation (0.3.5).
 
 ## Reproduce
 ```sh

@@ -101,20 +101,8 @@ struct ChartWheel: View {
                     }
                 }
 
-                ForEach(0..<12, id: \.self) { sign in
-                    Button { selectSign(sign) } label: {
-                        Text(AstroStyle.signGlyphs[sign])
-                            .font(AstroStyle.symbolFont(size: max(17, radius * 0.09)))
-                            .foregroundStyle(AstroStyle.elementColors[sign % 4])
-                            .frame(width: max(26, radius * 0.13), height: max(26, radius * 0.13))
-                            .background(selectedSign == sign ? AstroStyle.accent.opacity(0.14) : Color.clear, in: Circle())
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .position(point(Double(sign * 30 + 15), radius: radius * 0.925, center: center))
-                    .help(AstroStyle.signNames[sign])
-                    .accessibilityLabel(AstroStyle.signNames[sign])
-                    .accessibilityHint(L10n.text("Открыть описание знака", "Open the zodiac sign description"))
+                ForEach(AstroStyle.signGlyphs.indices, id: \.self) { sign in
+                    zodiacButton(sign, radius: radius, center: center)
                 }
 
                 planetButtons(visiblePlanets, markers: markers, labelScale: isComparison ? max(0.8, radius / 262) : ChartWheelGeometry.natalGlyphScale(radius), secondary: false)
@@ -125,6 +113,37 @@ struct ChartWheel: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.text("Зодиакальный круг", "Zodiac chart"))
+    }
+
+    private func zodiacButton(_ sign: Int, radius: CGFloat, center: CGPoint) -> some View {
+        let ruler = AstroStyle.signRulers[sign]
+        let pair = ChartWheelGeometry.ZodiacPair(sign: sign, asc: asc, radius: radius, center: center)
+        let frame = pair.frame
+        let label = AstroStyle.signNames[sign] + L10n.text(" · Управитель — ", " · Ruled by ") + AstroStyle.name(ruler)
+        return Button { selectSign(sign) } label: {
+            ZStack {
+                Text(AstroStyle.signGlyphs[sign])
+                    .font(AstroStyle.symbolFont(size: pair.signSize))
+                    .foregroundStyle(AstroStyle.elementColors[sign % 4])
+                    .fixedSize()
+                    .frame(width: radius * 0.13, height: radius * 0.13)
+                    .background(selectedSign == sign ? AstroStyle.accent.opacity(0.14) : Color.clear, in: Circle())
+                    .position(x: pair.signCenter.x - frame.minX, y: pair.signCenter.y - frame.minY)
+                Text(AstroStyle.glyph(ruler))
+                    .font(AstroStyle.symbolFont(size: pair.rulerSize))
+                    .foregroundStyle(AstroStyle.objectColor(ruler))
+                    .fixedSize()
+                    .position(x: pair.rulerCenter.x - frame.minX, y: pair.rulerCenter.y - frame.minY)
+            }
+            .frame(width: frame.width, height: frame.height)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .position(x: frame.midX, y: frame.midY)
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityHint(L10n.text("Открыть описание знака", "Open the zodiac sign description"))
+        .accessibilityAddTraits(selectedSign == sign ? .isSelected : [])
     }
 
     private func drawWheel(context: inout GraphicsContext, center: CGPoint, radius: CGFloat, markers: [Int: CGPoint], secondaryMarkers: [Int: CGPoint]) {

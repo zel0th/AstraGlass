@@ -5,12 +5,42 @@ import SwiftUI
 
 @main @MainActor
 struct ResourceTests {
+    static func checkZodiacPairs() {
+        let rulers = AstroStyle.signRulers.map { AstroStyle.glyph($0) }
+        precondition(rulers == ["♂", "♀", "☿", "☽", "☉", "☿", "♀", "⯓", "♃", "♄", "♅", "♆"])
+        precondition(rulers.count == AstroStyle.signGlyphs.count)
+        let center = CGPoint(x: 410, y: 360)
+        for diameter: CGFloat in [320, 420, 560, 900, 1600] {
+            let radius = diameter * 0.452
+            for asc in [0.0, 17.5, 90.0, 273.25, 359.9] {
+                var targets: [CGRect] = []
+                for index in rulers.indices {
+                    let pair = ChartWheelGeometry.ZodiacPair(sign: index, asc: asc, radius: radius, center: center)
+                    precondition(pair.rulerSize < pair.signSize)
+                    precondition(!targets.contains { $0.intersects(pair.frame) }, "Adjacent signs must remain independently selectable")
+                    targets.append(pair.frame)
+                    let distance = hypot(pair.signCenter.x - pair.rulerCenter.x, pair.signCenter.y - pair.rulerCenter.y)
+                    precondition(distance > (pair.signSize + pair.rulerSize) / 2, "Glyphs must be separate")
+                    for (location, size) in [(pair.signCenter, pair.signSize), (pair.rulerCenter, pair.rulerSize)] {
+                        precondition(pair.frame.contains(location))
+                        let dx = location.x - center.x, dy = location.y - center.y
+                        let r = hypot(dx, dy)
+                        precondition(r - size / 2 > radius * ChartWheelGeometry.zodiacInner && r + size / 2 < radius)
+                        let longitude = 180 + asc - atan2(dy, dx) * 180 / .pi
+                        precondition(AstroStyle.sign(longitude) == index, "Each glyph belongs in its own sign sector")
+                    }
+                }
+            }
+        }
+    }
+
     static func main() throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1])
         let fontURL = root.appendingPathComponent("Resources/Fonts/AstraGlassAstrology.ttf")
         precondition(CTFontManagerRegisterFontsForURL(fontURL as CFURL, .process, nil))
         let font = AstroStyle.symbolNSFont(size: 24)
         precondition(font.fontName == "AstraGlassAstrology", "Must use the bundled symbol font")
+        checkZodiacPairs()
         let text = (AstroStyle.planetGlyphs + AstroStyle.signGlyphs + ["℞", "☌", "☍", "□", "△", "✶", "∠"]).joined()
         let codes = Array(text.utf16); var glyphs = [CGGlyph](repeating: 0, count: codes.count)
         precondition(CTFontGetGlyphsForCharacters(font as CTFont, codes, &glyphs, codes.count) && !glyphs.contains(0), "No missing astrology glyphs")
@@ -120,6 +150,6 @@ struct ResourceTests {
             }
             print("Podvodny: 823 sections / 4 sources; retired collection unavailable")
         }
-        print("Resources: bundled glyphs, object/aspect colors, conjunction line geometry, 12 exclusive house hit regions, calendar transitions, 40 house-system descriptions verified")
+        print("Resources: 12 sign/ruler pairs at 5 sizes and 5 rotations, bundled glyphs, object/aspect colors, conjunction line geometry, 12 exclusive house hit regions, calendar transitions, 40 house-system descriptions verified")
     }
 }

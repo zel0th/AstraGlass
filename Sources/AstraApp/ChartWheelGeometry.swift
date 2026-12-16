@@ -6,6 +6,30 @@ enum ChartWheelGeometry {
     static let houseInner: CGFloat = 0.68
     static let houseMiddle = (houseInner + houseOuter) / 2
 
+    /// Place both upright glyphs along the arc, so even the side sectors
+    /// keep their ruler clear of the degree scale. The larger sign sits
+    /// slightly closer to the sector midpoint than its companion.
+    struct ZodiacPair {
+        let signCenter: CGPoint
+        let rulerCenter: CGPoint
+        let signSize: CGFloat
+        var rulerSize: CGFloat { signSize * 0.68 }
+        let frame: CGRect
+
+        init(sign: Int, asc: Double, radius: CGFloat, center: CGPoint) {
+            let middle = Double(sign * 30 + 15)
+            let lane = radius * (1 + zodiacInner) / 2
+            let a = point(middle + 3, asc: asc, radius: lane, center: center)
+            let b = point(middle - 4.5, asc: asc, radius: lane, center: center)
+            signCenter = a
+            rulerCenter = b
+            signSize = max(17, radius * 0.09)
+            let padding = max(13, radius * 0.065)
+            frame = CGRect(x: min(a.x, b.x) - padding, y: min(a.y, b.y) - padding,
+                           width: abs(a.x - b.x) + 2 * padding, height: abs(a.y - b.y) + 2 * padding)
+        }
+    }
+
     static func houseMidpoint(_ start: Double, _ end: Double) -> Double {
         start + (end - start + 360).truncatingRemainder(dividingBy: 360) / 2
     }
