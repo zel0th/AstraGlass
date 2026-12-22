@@ -253,6 +253,20 @@ public actor AstrologEngine {
         return ComparisonSnapshot(primary: primary, secondary: secondChart, aspects: aspects, transit: transit)
     }
 
+    /// Typed markers are emitted by the same Astrolog transit search that
+    /// generates the established monthly report. The arguments are fixed,
+    /// validated chart fields, never user-supplied expert switches.
+    func transitCandidateReport(_ primary: ChartInput, search: ChartInput,
+                                preferences: ChartPreferences, dayOnly: Bool) async throws -> String {
+        try primary.validate(); try search.validate()
+        var second = Array(search.arguments.prefix(9)); second[0] = "-qbt"
+        let interval = dayOnly ? ["-td", String(search.month), String(search.day), String(search.year)]
+                               : ["-t", String(search.month), String(search.year)]
+        let arguments = ["--transit-events"] + primary.arguments + preferences.engineArguments()
+        let searchOptions = ["_d", dayOnly ? "96" : "2880"] + interval + second
+        return try await execute(arguments: arguments + searchOptions, timeout: 60)
+    }
+
     /// Renders genuine Astrolog graphics into a private temporary BMP, reads its
     /// bytes, then removes the directory. No caller-supplied command or path can
     /// enable file writes. NSImage(data:) can decode the returned Windows BMP.
@@ -335,7 +349,7 @@ public actor AstrologEngine {
                 let process = Process()
                 process.executableURL = executable
                 let safePrefix = [graphics ? "-0n~" : "-0on~", "-YQ", "0"]
-                process.arguments = ["--json", "--comparison-json"].contains(arguments.first ?? "") ? [arguments[0]] + safePrefix + arguments.dropFirst() : safePrefix + arguments
+                process.arguments = ["--json", "--comparison-json", "--transit-events"].contains(arguments.first ?? "") ? [arguments[0]] + safePrefix + arguments.dropFirst() : safePrefix + arguments
                 // Palette BMP uses Astrolog's built-in vector map and needs no
                 // external earth.bmp texture for cartography/globe presets.
                 if graphics { process.arguments! += ["-Xbb", "-Xo", graphicURL.path] }

@@ -7,12 +7,32 @@
 
 int AstrologMain(int argc, char **argv);
 
+// Called by the build-copy transit printer, never by ordinary reports.
+// IDs and candidate times are Astrolog's actual search results; the Swift
+// app refines a selected candidate against fresh positions before jumping.
+static bool emitTransitEvents = false;
+void AstraGlassTransitFinished() {
+  if (emitTransitEvents) printf("\nASTRAGLASS_TRANSIT_END\n");
+}
+void AstraGlassTransitEvent(int month, int day, int year, double hours,
+                           int source, int aspect, int dest) {
+  if (!emitTransitEvents || aspect < 1 || aspect > 24) return;
+  printf("\nASTRAGLASS_TRANSIT %d %d %d %.10f %d %d %d\n",
+         year, month, day, hours, dest, source, aspect);
+}
+
+
 int main(int argc, char **argv) {
   // The host supplies a controlled resource working directory. Astrolog's
   // legacy 255-byte ephemeris path buffer concatenates argv[0] repeatedly for
   // each relative -Yi directory; app paths with spaces can exceed that buffer.
   // Use the resource directory and ASTROLOG path, never the app's long path.
   argv[0] = (char *)"astrolog";
+  if (argc > 1 && strcmp(argv[1], "--transit-events") == 0) {
+    emitTransitEvents = true;
+    for (int i = 1; i < argc; ++i) argv[i] = argv[i + 1];
+    return AstrologMain(argc - 1, argv);
+  }
   const bool comparison = argc > 1 && strcmp(argv[1], "--comparison-json") == 0;
   if (argc < 2 || (strcmp(argv[1], "--json") != 0 && !comparison))
     return AstrologMain(argc, argv);

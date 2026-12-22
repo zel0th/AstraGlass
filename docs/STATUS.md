@@ -1,6 +1,6 @@
 # AstraGlass — continuation checkpoint
 
-Updated 16 December 2026 (Moscow) · **0.3.11**
+Updated 22 December 2026 (Moscow) · **time-navigation staging on 0.3.11**
 
 ## Repository and authorization
 - Continue this repository, not the old AstrologMac project.
@@ -18,17 +18,21 @@ Updated 16 December 2026 (Moscow) · **0.3.11**
 - Txt3 remains retired: hidden from settings, excluded by build whitelist and package validators; original kept only in PrivateCorpus.
 - Responsive ChartDashboardLayout, proportional glyph scaling, bottom summary strip; inspector default 800, resizable 360–1200.
 
+## Staged time navigation and transit search (not released)
+- Time menu: +/- and a persisted one-minute/hour/civil-day/calendar-month step. The natal sections change the primary chart; synastry/transits change only the working second chart. Bare keys and keypad keys are scoped to the active chart window; editing fields/sheets are excluded.
+- Calendar month clamps the day; fixed offsets use Astrolog's Julian/Gregorian switch. Automatic minutes/hours follow elapsed UTC across DST; civil day/month retain local time and reject gaps.
+- Transits: day slider, step controls and opt-in monthly event search. Typed candidates come from Astrolog's own transit search (2880 segments); a chosen event is re-evaluated with the actual ephemeris and refined to the best supported minute. IANA conversion uses the existing history policy; candidate search is Gregorian from 1583.
+- Cancelled/stale tasks cannot publish; no automatic timer or repeated search while idle. Successful jump selects the matching directed aspect.
+- Cloud Linux: compiled Astrolog, passed TransitBridgeTests.py 5/5, engine preferences/graphics 7/7, localization 302 keys; Jan 6 2000 synthetic conjunction candidate 07:23:57 UTC refined to 07:24 (orb 0.0003289°), adjacent minutes further away. Default 143-event search took ~0.67 s (single synthetic test, not a GUI benchmark).
+- macOS SwiftUI build and keyboard/slider/focus behavior are NOT yet verified; added native workspace tests for DST, navigation, month boundaries, actual event jump and stale cancellation. Dispatch `.github/workflows/public-macos-release.yml` on an isolated branch (not main; publish job is main-only) after prior CI completes. Test manually on a separate instance: +/− and keypad, text fields, repeated steps, persistence, DST fold and monthly jump. Keep version/release metadata unchanged until the staged tests pass.
+
 ## 0.3.11
 - New and reopened charts show the right-hand aspect list. Rows follow the active wheel, ordered by absolute orb. Synastry and transits use their directed comparison grids.
 - Row and wheel selections share the same interpretation lookup. Back to aspects is available above details, including missing libraries or passages. The ruler and sign palettes are unchanged.
 - Run bash scripts/test-workspace.sh for navigation, filtering and synthetic library checks. No private interpretation data is needed.
-- Public release workflow verifies release/0.3.11 before main. Verify v0.3.11 downloads and SHA256SUMS, then fast-forward gh-pages with site/ only.
-
 ## 0.3.10
 - The shared native wheel pairs each sign with its modern ruler at 68% of the sign font size. Both are upright and anchored in the zodiac band independently of calculated objects. The pair selects the sign and names its ruler in RU/EN.
-- No changes to inner positions, house sectors, axes, aspects, engine or chart data.
 - Resource tests check all twelve rulers at five sizes and five rotations, including sector boundaries and separate click targets.
-
 ## 0.3.9
 - Real ASC–DSC and MC–IC axes use engine angles, not house cusps. A blue dotted line replaces each conjunction badge; the aspect remains selectable.
 - Enlarged natal glyphs and house numbers to similar visual size. Both lunar nodes use Astrolog Dark Cyan. Added bundled Vertex and East Point icons and retired Charon.
@@ -44,10 +48,8 @@ Updated 16 December 2026 (Moscow) · **0.3.11**
 
 ## 0.3.7 changes
 - The existing comparison cards identify the outer primary and inner second chart or transit date in RU/EN. Planet rendering is unchanged.
-- Both saved-chart lists reuse the chart UTC summary. Storage format, calculations and exports are unchanged.
 - Workspace regression uses a temporary database and real Astrolog. Both 2014-10-26 01:30 Europe/Moscow occurrences (+04, +03) survive save and reopen. Both modes match the expected Julian days.
 - Core 19, atlas 27, workspace 17 groups, bundled engine, database, resources, localization and PDF passed on macOS 27.2.1 arm64.
-- Public packaging only. Read-only DMG checks and ZIP verification passed. No install over the user's app.
 - GUI from the extracted public ZIP, isolated database: saved both occurrences, quit, reopened them via My Charts and From Library. Synastry and Transits displayed both headings, offsets and two sets of glyphs. Moon positions 26°03′ / 26°36′ Scorpio also matched the transit table.
 - English site at https://zel0th.github.io/AstraGlass/ (HTTPS 200, verified byte-for-byte). Publish only site/ to gh-pages. Normal fast-forward updates only.
 - Release https://github.com/zel0th/AstraGlass/releases/tag/v0.3.7 uses the public DMG, ZIP, git archive of the tagged source and SHA256SUMS. See docs/validation/distribution-0.3.7.json.
@@ -56,7 +58,6 @@ Updated 16 December 2026 (Moscow) · **0.3.11**
 - Planet/point leaders and colored dots now share the exact aspect vertex radius and longitude in natal and comparison wheels.
 - Removed degrees beside glyphs; retained retrograde marks and precise positions in tables, tooltips and inspector.
 - Glyph sizes reduced 25→22 pt (natal), 18→16 pt (comparison); proportional scaling and conservative collision spacing retained.
-- Shared ChartWheel also updates native exports. No engine, corpus or chart-database changes.
 
 ## 0.3.5 delivered changes
 - Native wheel: zodiac .84–1R, 360° scale .78–.84R, house annulus .68–.78R; numbers centered; planets inside .68R.

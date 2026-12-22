@@ -32,6 +32,26 @@ new = '    if (!fRet) {\n      // South Node is derived below, not requested fro
 assert old in s, 'Astrolog source changed: inspect ephemeris failure handling'
 p.write_text(s.replace(old, new, 1))
 PY
+# Serialize genuine transit-search results using an opt-in bridge callback.
+# Do not alter the committed upstream distribution or ordinary report output.
+python3 - "$BUILD/source/charts3.cpp" <<'PYTRANSIT'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+s = p.read_text()
+signature = "void ChartTransitSearch(flag fProg)"
+assert s.count(signature) == 1
+s = s.replace(signature, "extern void AstraGlassTransitEvent(int, int, int, double, int, int, int);\n"
+              "extern void AstraGlassTransitFinished();\n\n" + signature)
+old = '        ciSave = ciCast;\n#ifdef GRAPH'
+new = ('        ciSave = ciCast;\n'
+       '        AstraGlassTransitEvent(ciCast.mon, ciCast.day, ciCast.yea, ciCast.tim,\n'
+       '          pti->source, pti->aspect, pti->dest);\n#ifdef GRAPH')
+assert s.count(old) == 1, "Transit event emission location changed"
+s = s.replace(old, new)
+old_end = '  if (counttotal == 0 && fPrint)\n    PrintSz("No transits found.\\n");'
+assert s.count(old_end) == 1
+p.write_text(s.replace(old_end, old_end + "\n  AstraGlassTransitFinished();"))
+PYTRANSIT
 SOURCES=(astrolog atlas calc charts0 charts1 charts2 charts3 data express general intrpret io matrix placalc placalc2 xdata xgeneral xdevice xcharts0 xcharts1 xcharts2 xscreen swecl swedate swehouse swejpl swemmoon swemplan sweph swephlib)
 for source in "${SOURCES[@]}"; do
   extra=()

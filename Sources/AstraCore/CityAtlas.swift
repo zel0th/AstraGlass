@@ -180,6 +180,68 @@ public enum CivilTimeResolver {
         return results
     }
 
+    /// Convert an absolute instant using the same complete IANA rule source
+    /// as matches(_:). Preserve the distinction between two repeated minutes.
+    static func input(at instant: Date, template: ChartInput, history: TimeZoneHistory = .app) throws -> ChartInput {
+        try template.validate()
+        guard instant.timeIntervalSinceReferenceDate.isFinite else { throw CivilTimeError.invalidDate }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let offsetAt: (Date) -> Double?
+        let automatic = template.usesAutomaticTimeZone == true
+        if automatic {
+            guard let zoneID = template.timeZoneIdentifier else { throw CivilTimeError.unknownTimeZone }
+            let includeDST = template.accountsForDaylightSavingTime ?? true
+            let range: TimeInterval = 49 * 3600
+            let begin = instant.addingTimeInterval(-range), end = instant.addingTimeInterval(range)
+            if let rule = history.available.lazy.compactMap({ snapshot -> TZifRules? in
+                guard let rules = snapshot.rules(zoneID), rules.covers(begin, through: end, includeDST: includeDST) else { return nil }
+                return rules
+            }).first {
+                offsetAt = { rule.value(at: $0, includeDST: includeDST).map { Double($0.offset) / 3600 } }
+            } else {
+                guard let zone = TimeZone(identifier: zoneID) else { throw CivilTimeError.unknownTimeZone }
+                offsetAt = { date in
+                    let total = zone.secondsFromGMT(for: date)
+                    return Double(includeDST ? total : total - Int(zone.daylightSavingTimeOffset(for: date).rounded())) / 3600
+                }
+            }
+        } else { offsetAt = { _ in template.utcOffset } }
+        // A transition can occur inside the 30-second rounding interval:
+        // consider offsets either side rather than rounding into a DST gap.
+        // Historic offsets may include seconds, so round the LOCAL clock.
+        let offsets = Set([-60.0, 0.0, 60.0].compactMap { offsetAt(instant.addingTimeInterval($0)) })
+        var best: (input: ChartInput, difference: TimeInterval)?
+        var supportedDate = false
+        for offset in offsets.sorted() {
+            let wall = instant.addingTimeInterval(offset * 3600)
+            let rounded = Date(timeIntervalSinceReferenceDate: (wall.timeIntervalSinceReferenceDate / 60).rounded() * 60)
+            let parts = calendar.dateComponents([.era, .year, .month, .day, .hour, .minute], from: rounded)
+            guard parts.era == 1, let year = parts.year, year >= 1583,
+                  let month = parts.month, let day = parts.day, let hour = parts.hour, let minute = parts.minute else { continue }
+            supportedDate = true
+            var result = template
+            result.year = year; result.month = month; result.day = day; result.hour = hour; result.minute = minute
+            result.utcOffset = offset
+            try result.validate()
+            let difference: TimeInterval
+            if automatic, let zoneID = template.timeZoneIdentifier {
+                let matches: [CivilTimeMatch]
+                do { matches = try CivilTimeResolver.matches(result, timeZoneIdentifier: zoneID, history: history) }
+                catch CivilTimeError.nonexistentTime { continue }
+                guard let match = matches.min(by: { abs($0.date.timeIntervalSince(instant)) < abs($1.date.timeIntervalSince(instant)) }) else { continue }
+                result.utcOffset = match.utcOffset
+                difference = abs(match.date.timeIntervalSince(instant))
+            } else { difference = abs(rounded.addingTimeInterval(-offset * 3600).timeIntervalSince(instant)) }
+            if difference <= 31 && (best.map { difference < $0.difference } ?? true) {
+                best = (result, difference)
+            }
+        }
+        guard supportedDate else { throw CivilTimeError.unsupportedCalendar }
+        guard let best else { throw CivilTimeError.nonexistentTime }
+        return best.input
+    }
+
     private static func sameCivilTime(_ date: Date, input: ChartInput, calendar: Calendar) -> Bool {
         let c = calendar.dateComponents([.era, .year, .month, .day, .hour, .minute, .second], from: date)
         return c.era == 1 && c.year == input.year && c.month == input.month && c.day == input.day &&

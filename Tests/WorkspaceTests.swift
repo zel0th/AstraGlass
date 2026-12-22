@@ -18,6 +18,98 @@ struct WorkspaceTests {
         }
     }
 
+    static func checkTimeNavigation(engine: AstrologEngine, folder: URL) async throws {
+        let oldStep = UserDefaults.standard.object(forKey: "chartTimeStep")
+        defer { UserDefaults.standard.set(oldStep, forKey: "chartTimeStep") }
+        let jan = ChartInput(year: 2020, month: 1, day: 31, hour: 23, minute: 59, utcOffset: 5.75)
+        let leap = try ChartTimeNavigation.advance(jan, step: .month, direction: 1)
+        try require(leap.month == 2 && leap.day == 29 && leap.hour == 23 && leap.utcOffset == 5.75,
+                    "Month navigation clamps to leap-day and retains fixed UTC offset")
+        let feb = try ChartTimeNavigation.advance(jan, step: .minute, direction: 1)
+        try require(feb.month == 2 && feb.day == 1 && feb.hour == 0 && feb.minute == 0,
+                    "Minute step rolls across midnight and month")
+        let cutover = try ChartTimeNavigation.advance(ChartInput(year: 1582, month: 10, day: 4), step: .day, direction: 1)
+        try require(cutover.day == 15, "Historical navigation matches Astrolog's Gregorian cutover")
+        let spring = ChartInput(year: 2020, month: 3, day: 8, hour: 1, minute: 59, utcOffset: -5,
+                                timeZoneIdentifier: "America/New_York", usesAutomaticTimeZone: true)
+        let advanced = try ChartTimeNavigation.advance(spring, step: .minute, direction: 1)
+        try require(advanced.hour == 3 && advanced.minute == 0 && advanced.utcOffset == -4,
+                    "Minute navigation skips nonexistent DST clock times")
+        let fold = ChartInput(year: 2020, month: 11, day: 1, hour: 1, minute: 30, utcOffset: -4,
+                              timeZoneIdentifier: "America/New_York", usesAutomaticTimeZone: true)
+        let repeated = try ChartTimeNavigation.advance(fold, step: .hour, direction: 1)
+        try require(repeated.hour == 1 && repeated.minute == 30 && repeated.utcOffset == -5,
+                    "Elapsed hour visits both repeated DST occurrences")
+        let reverse = try ChartTimeNavigation.advance(repeated, step: .hour, direction: -1)
+        try require(reverse == fold, "Backward hour restores the first occurrence")
+        let beforeGap = ChartInput(year: 2020, month: 3, day: 7, hour: 2, minute: 30, utcOffset: -5,
+                                   timeZoneIdentifier: "America/New_York", usesAutomaticTimeZone: true)
+        do {
+            _ = try ChartTimeNavigation.advance(beforeGap, step: .day, direction: 1)
+            throw WorkspaceTestFailure(description: "Nonexistent target wall time accepted")
+        } catch CivilTimeError.nonexistentTime { }
+        let model = WorkspaceModel(engine: engine, databaseURL: folder.appendingPathComponent("navigation.json"))
+        model.errorMessage = nil
+        model.input = ChartInput(year: 2000, month: 1, day: 1, hour: 12, utcOffset: 0)
+        model.secondaryInput = jan
+        let original = model.input
+        model.section = .transits; model.timeStep = .minute
+        model.changeTime(direction: 1); model.changeTime(direction: 1)
+        try require(model.input == original && model.secondaryInput.minute == 1 && model.secondaryInput.day == 1,
+                    "Repeated transit keystrokes only change the second chart")
+        try await waitUntilFinished { model.reportIsRunning }
+        let expected = try await engine.calculate(model.secondaryInput)
+        try require(model.comparison?.secondary.julianDay == expected.julianDay,
+                    "Rapid steps may not publish a stale transit result")
+        model.showEditor = true
+        let before = model.secondaryInput
+        model.changeTime(direction: -1)
+        try require(model.secondaryInput == before, "Time navigation disabled during editor input")
+        model.showEditor = false
+        model.section = .chart; model.timeStep = .hour
+        model.changeTime(direction: 1)
+        try await waitUntilFinished { model.isCalculating }
+        try require(model.input.hour == original.hour + 1 && model.secondaryInput == before,
+                    "Natal navigation affects only the primary chart")
+        try require(ChartTimeStep(rawValue: UserDefaults.standard.string(forKey: "chartTimeStep") ?? "") == .hour,
+                    "Time step is restored from preferences")
+    }
+
+    static func checkTransitTimeline(engine: AstrologEngine, folder: URL) async throws {
+        let model = WorkspaceModel(engine: engine, databaseURL: folder.appendingPathComponent("timeline.json"))
+        model.errorMessage = nil; model.section = .transits
+        model.input = ChartInput(year: 2000, month: 1, day: 1, hour: 12, utcOffset: 0)
+        model.secondaryInput = ChartInput(year: 2000, month: 1, day: 15, utcOffset: 0)
+        model.preferences = ChartPreferences(enabledObjects: [1, 2], enabledAspects: [1])
+        try await waitUntilFinished { model.isCalculating }
+        let original = model.input
+        model.loadTransitTimeline()
+        let deadline = Date().addingTimeInterval(90)
+        while model.timelineIsRunning {
+            guard Date() < deadline else { throw WorkspaceTestFailure(description: "Monthly event search timed out") }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        guard let events = model.transitEvents, let event = events.first(where: { $0.primaryID == 1 && $0.transitID == 2 })
+        else { throw WorkspaceTestFailure(description: "No genuine transit Moon/natal Sun conjunction found: \(model.errorMessage ?? "unknown error")") }
+        try require(events.allSatisfy { $0.aspectID == 1 && [1, 2].contains($0.primaryID) && [1, 2].contains($0.transitID) && $0.localInput.month == 1 },
+                    "Timeline only shows selected real bodies, aspects and civil month")
+        model.jumpToTransit(event)
+        try await waitUntilFinished { model.jumpIsRunning || model.reportIsRunning }
+        guard let comparison = model.comparison, let aspect = comparison.aspects.first(where: {
+            $0.first == event.primaryID && $0.second == event.transitID && $0.kind == event.aspectID
+        }) else { throw WorkspaceTestFailure(description: "No confirmed comparison after transit jump: \(model.errorMessage ?? "unknown error")") }
+        try require(abs(aspect.orb) < 0.02 && model.input == original,
+                    "Nearest minute must refine the actual Astrolog crossing without editing natal data")
+        try require(model.comparisonAspect?.id == aspect.id, "Jump selects the directed aspect in the wheel")
+        model.loadTransitTimeline()
+        model.secondaryInput.month = 2
+        try await Task.sleep(for: .milliseconds(200))
+        try require(model.transitEvents == nil && !model.timelineIsRunning,
+                    "Changing month cancels pending results before publication")
+        model.preferences = .defaults
+        try await waitUntilFinished { model.isCalculating }
+    }
+
     static func checkMoscowFold(engine: AstrologEngine, root: URL, databaseURL: URL) async throws {
         let atlas = CityAtlas(url: root.appendingPathComponent("Upstream/Astrolog/atlas.as"))
         guard let city = atlas.search("Moscow").first(where: { $0.region == "RU" }) else {
@@ -174,6 +266,11 @@ struct WorkspaceTests {
             defer { try? FileManager.default.removeItem(at: dbFolder) }
             try await checkMoscowFold(engine: engine, root: root, databaseURL: dbFolder.appendingPathComponent("moscow.json"))
             checks.append("Moscow 2014-10-26 01:30 +04:00 and +03:00 survive editor save, relaunch and both comparison modes")
+
+            try await checkTimeNavigation(engine: engine, folder: dbFolder)
+            checks.append("Calendar/DST and rapid primary/secondary time navigation")
+            try await checkTransitTimeline(engine: engine, folder: dbFolder)
+            checks.append("Typed Astrolog transit events, nearest-minute jump, preferences and cancellation")
 
             try await checkAspectInspector(engine: engine, folder: dbFolder)
             checks.append("Aspect inspector: new and reopened charts, library lookup, back navigation, comparisons and filters")

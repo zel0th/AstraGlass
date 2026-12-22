@@ -18,6 +18,7 @@ struct RelationshipView: View {
                     chartLabel(secondary: true)
                 }.fixedSize(horizontal: false, vertical: true).padding(16)
                     .background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius: 16))
+                if transit { TransitTimeScale(model: model) }
                 HStack {
                     Picker(L10n.text("Представление", "View"), selection: $showTable) {
                         Text(L10n.text("Карта")).tag(false)
@@ -66,6 +67,7 @@ struct RelationshipView: View {
                         .frame(maxWidth: .infinity, minHeight: 280)
                 }
                 if transit {
+                    TransitEventList(model: model)
                     Button(L10n.text("Транзиты на месяц")) { model.runMonthlyTransits() }.disabled(model.reportIsRunning)
                 }
             }.padding(28)
@@ -158,5 +160,83 @@ private struct ComparisonTable: View {
         Button { model.selectComparisonPlanet(planet.id, secondary: secondary) } label: {
             Text(AstroStyle.signNames[planet.sign] + " · " + AstroStyle.position(planet.longitude) + (planet.isRetrograde ? " ℞" : ""))
         }.buttonStyle(.plain)
+    }
+}
+
+
+private struct TransitTimeScale: View {
+    @ObservedObject var model: WorkspaceModel
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Button { model.changeTime(direction: -1) } label: {
+                    Image(systemName: "minus").accessibilityLabel(L10n.text("На шаг назад", "Step backward"))
+                }.help(L10n.text("Клавиша −", "− key"))
+                Text(model.secondaryDateSummary).monospacedDigit().font(.headline)
+                Button { model.changeTime(direction: 1) } label: {
+                    Image(systemName: "plus").accessibilityLabel(L10n.text("На шаг вперёд", "Step forward"))
+                }.help(L10n.text("Клавиша +", "+ key"))
+                Spacer()
+                Picker(L10n.text("Шаг", "Step"), selection: $model.timeStep) {
+                    ForEach(ChartTimeStep.allCases) { step in Text(step.title).tag(step) }
+                }.fixedSize()
+            }
+            Slider(value: Binding(get: { Double(model.secondaryInput.day) },
+                     set: { model.chooseTransitDay(Int($0.rounded())) }),
+                   in: 1...Double(max(2, model.secondaryInput.daysInMonth)), step: 1) {
+                Text(L10n.text("День месяца", "Day of month"))
+            } minimumValueLabel: { Text("1") } maximumValueLabel: {
+                Text(String(model.secondaryInput.daysInMonth))
+            }.accessibilityValue(String(model.secondaryInput.day))
+        }.padding(16).background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+private struct TransitEventList: View {
+    @ObservedObject var model: WorkspaceModel
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(L10n.text("События месяца", "Monthly events")).font(.headline)
+                Spacer()
+                if model.timelineIsRunning || model.jumpIsRunning {
+                    ProgressView().controlSize(.small)
+                    Button(L10n.text("Отмена", "Cancel")) { model.cancelTimelineWork() }
+                } else {
+                    Button(model.transitEvents == nil ? L10n.text("Найти аспекты", "Find aspects") : L10n.text("Обновить", "Refresh")) {
+                        model.loadTransitTimeline()
+                    }
+                }
+            }
+            Text(L10n.text("Расчёт Astrolog для выбранных планет и аспектов. Время уточняется при выборе; карта открывается с точностью до минуты.",
+                           "Astrolog search for enabled objects and aspects. Selecting an event refines its time and opens the chart to the nearest minute."))
+                .font(.caption).foregroundStyle(.secondary)
+            if let events = model.transitEvents {
+                if events.isEmpty {
+                    Text(L10n.text("События не найдены.", "No events found.")).foregroundStyle(.secondary)
+                } else {
+                    LazyVStack(spacing: 3) {
+                        ForEach(events) { event in
+                            Button { model.jumpToTransit(event) } label: {
+                                HStack(spacing: 10) {
+                                    Text(WorkspaceModel.dateSummary(for: event.localInput))
+                                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                    Text(AstroStyle.name(event.primaryID))
+                                    if let definition = ChartPreferences.aspectDefinitions.first(where: { $0.id == event.aspectID }) {
+                                        Text(AstroStyle.aspectGlyph(definition.angle))
+                                            .font(AstroStyle.symbolFont(size: 19)).foregroundStyle(AstroStyle.aspectColor(definition.angle))
+                                        Text(L10n.text(definition.name, definition.nameEN)).font(.caption)
+                                    }
+                                    Text(AstroStyle.name(event.transitID))
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "arrow.right.circle")
+                                }.padding(8).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                            }.buttonStyle(.plain)
+                            .help(L10n.text("Перейти к моменту аспекта", "Jump to aspect moment"))
+                        }
+                    }
+                }
+            }
+        }.padding(16).background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 12))
     }
 }

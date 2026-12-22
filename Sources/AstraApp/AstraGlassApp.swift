@@ -38,6 +38,16 @@ struct AstraGlassApp: App {
                 Button(L10n.text("Карта и трактовки в PDF…")) { model.exportNativeChart(pdf: true) }.disabled(model.snapshot == nil)
                 Button(L10n.text("Сохранить карту в PNG…")) { model.exportNativeChart(pdf: false) }.disabled(model.snapshot == nil)
             }
+            CommandMenu(L10n.text("Время", "Time")) {
+                Button(L10n.text("На шаг назад (−)", "Step backward (−)")) { model.changeTime(direction: -1) }
+                    .disabled(!model.canNavigateTime)
+                Button(L10n.text("На шаг вперёд (+)", "Step forward (+)")) { model.changeTime(direction: 1) }
+                    .disabled(!model.canNavigateTime)
+                Divider()
+                Picker(L10n.text("Шаг изменения времени", "Time step"), selection: $model.timeStep) {
+                    ForEach(ChartTimeStep.allCases) { step in Text(step.title).tag(step) }
+                }
+            }
             CommandGroup(after: .sidebar) {
                 Button(model.showInspector ? L10n.text("Скрыть трактовки") : L10n.text("Показать трактовки")) { model.showInspector.toggle() }.keyboardShortcut("i", modifiers: [.command, .option])
             }
@@ -105,6 +115,7 @@ struct WorkspaceView: View {
                 }
             }
         }
+        .background(TimeNavigationKeyMonitor(model: model))
         .sheet(isPresented: $model.showEditor) { ChartEditor(model: model, secondary: model.editingSecondary) }
         .alert("AstraGlass", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) { Button(L10n.text("Понятно")) { model.errorMessage = nil } } message: { Text(model.errorMessage ?? "") }
         .task { if model.snapshot == nil { model.calculate() } }

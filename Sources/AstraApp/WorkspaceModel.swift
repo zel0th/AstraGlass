@@ -15,7 +15,12 @@ final class WorkspaceModel: ObservableObject {
         didSet { if input != oldValue { invalidateChart(); invalidateDerivedResults() } }
     }
     @Published var secondaryInput = ChartInput(year: 2000, month: 6, day: 1) {
-        didSet { if secondaryInput != oldValue { invalidateDerivedResults() } }
+        didSet {
+            if secondaryInput != oldValue {
+                let preserve = Self.sameTransitMonth(secondaryInput, oldValue)
+                invalidateDerivedResults(preserveTimeline: preserve)
+            }
+        }
     }
     @Published var secondaryTitle = L10n.text("Вторая карта") {
         didSet { if secondaryTitle != oldValue { invalidateDerivedResults() } }
@@ -32,6 +37,7 @@ final class WorkspaceModel: ObservableObject {
     @Published var section: AppSection? = .chart {
         didSet {
             guard section != oldValue else { return }
+            if oldValue == .transits && section != .transits { cancelTimelineWork(clearEvents: false) }
             if isComparisonSection || oldValue == .relationships || oldValue == .transits {
                 selectedSign = nil
                 selectedHouse = nil
@@ -82,6 +88,15 @@ final class WorkspaceModel: ObservableObject {
               let value = try? JSONDecoder().decode(ChartPreferences.self, from: data) else { return .defaults }
         return value.normalized
     }
+    @Published var timeStep = ChartTimeStep(rawValue: UserDefaults.standard.string(forKey: "chartTimeStep") ?? "") ?? .day {
+        didSet { UserDefaults.standard.set(timeStep.rawValue, forKey: "chartTimeStep") }
+    }
+    @Published private(set) var transitEvents: [TransitEvent]?
+    @Published private(set) var timelineIsRunning = false
+    @Published private(set) var jumpIsRunning = false
+    private var timelineTask: Task<Void, Never>?
+    private var jumpTask: Task<Void, Never>?
+
     let engine: AstrologEngine
     private var calculationTask: Task<Void, Never>?
     private var reportTask: Task<Void, Never>?
@@ -235,13 +250,14 @@ final class WorkspaceModel: ObservableObject {
         library?.search(librarySearch, category: libraryCategory == "Все" ? nil : libraryCategory, limit: 200) ?? []
     }
 
-    func calculate() {
+    func calculate(debounce: Bool = false) {
         invalidateChart()
         let chart = input
         isCalculating = true
         calculationTask = Task {
             let start = Date()
             do {
+                if debounce { try await Task.sleep(for: .milliseconds(100)) }
                 let result = try await engine.calculate(chart, preferences: preferences)
                 guard !Task.isCancelled else { return }
                 snapshot = result
@@ -288,9 +304,114 @@ final class WorkspaceModel: ObservableObject {
         graphicExportName = ""
     }
 
-    private func invalidateDerivedResults() {
+    private func invalidateDerivedResults(preserveTimeline: Bool = false) {
         invalidateReport()
         invalidateGraphic()
+        if preserveTimeline {
+            jumpTask?.cancel(); jumpTask = nil; jumpIsRunning = false
+        } else { cancelTimelineWork(clearEvents: true) }
+    }
+
+    private static func sameTransitMonth(_ first: ChartInput, _ second: ChartInput) -> Bool {
+        var a = first, b = second
+        a.day = 1; a.hour = 0; a.minute = 0
+        b.day = 1; b.hour = 0; b.minute = 0
+        if a.usesAutomaticTimeZone == true && b.usesAutomaticTimeZone == true {
+            a.utcOffset = 0; b.utcOffset = 0
+        }
+        return a == b
+    }
+
+    var canNavigateTime: Bool {
+        guard !showEditor, errorMessage == nil else { return false }
+        switch section ?? .chart {
+        case .chart, .planets, .aspects, .relationships, .transits: return true
+        default: return false
+        }
+    }
+
+    func changeTime(direction: Int) {
+        guard canNavigateTime else { return }
+        do {
+            if isComparisonSection {
+                secondaryInput = try ChartTimeNavigation.advance(secondaryInput, step: timeStep, direction: direction)
+                // A navigated comparison is a working chart, not an edit of
+                // the saved second chart. Natal input is untouched.
+                secondaryChartID = nil
+                runComparison(transit: section == .transits, debounce: true)
+            } else {
+                input = try ChartTimeNavigation.advance(input, step: timeStep, direction: direction)
+                calculate(debounce: true)
+            }
+        } catch { timeNavigationError(error) }
+    }
+
+    func chooseTransitDay(_ day: Int) {
+        guard section == .transits, canNavigateTime, day != secondaryInput.day else { return }
+        do {
+            secondaryInput = try ChartTimeNavigation.chooseDay(day, in: secondaryInput)
+            secondaryChartID = nil
+            runComparison(transit: true, debounce: true)
+        } catch { timeNavigationError(error) }
+    }
+
+    private func timeNavigationError(_ error: Error) {
+        guard let civil = error as? CivilTimeError else { errorMessage = error.localizedDescription; return }
+        switch civil {
+        case .nonexistentTime:
+            errorMessage = L10n.text("Такого местного времени не было из-за перевода часов. Измените шаг или дату.", "This local time did not exist because the clock moved. Change the step or date.")
+        case .unsupportedCalendar:
+            errorMessage = L10n.text("Автоматический часовой пояс и список событий доступны для дат с 1583 года.", "Automatic time zones and event lists are supported from 1583.")
+        case .unknownTimeZone:
+            errorMessage = L10n.text("Часовой пояс не найден. Проверьте данные карты.", "The time zone was not found. Check the chart details.")
+        case .invalidDate:
+            errorMessage = L10n.text("Недопустимая дата. Проверьте данные карты.", "Invalid date. Check the chart details.")
+        }
+    }
+
+    func cancelTimelineWork(clearEvents: Bool = false) {
+        timelineTask?.cancel(); timelineTask = nil; timelineIsRunning = false
+        jumpTask?.cancel(); jumpTask = nil; jumpIsRunning = false
+        if clearEvents { transitEvents = nil }
+    }
+
+    func loadTransitTimeline() {
+        guard section == .transits, !timelineIsRunning else { return }
+        cancelTimelineWork(clearEvents: true)
+        let primary = input, other = secondaryInput, options = preferences
+        timelineIsRunning = true
+        timelineTask = Task {
+            do {
+                let events = try await engine.transitEvents(primary, secondary: other, preferences: options)
+                guard !Task.isCancelled, section == .transits else { return }
+                transitEvents = events; timelineIsRunning = false
+            } catch is CancellationError { }
+            catch {
+                guard !Task.isCancelled else { return }
+                timelineIsRunning = false; timeNavigationError(error)
+            }
+        }
+    }
+
+    func jumpToTransit(_ event: TransitEvent) {
+        guard section == .transits, transitEvents?.contains(event) == true else { return }
+        jumpTask?.cancel()
+        let primary = input, other = secondaryInput, options = preferences
+        jumpIsRunning = true
+        jumpTask = Task {
+            do {
+                let moment = try await engine.refineTransit(event, primary: primary, secondary: other, preferences: options)
+                guard !Task.isCancelled, section == .transits, secondaryInput == other, input == primary else { return }
+                jumpTask = nil; jumpIsRunning = false
+                secondaryInput = moment
+                secondaryChartID = nil
+                runComparison(transit: true, selectEvent: event)
+            } catch is CancellationError { }
+            catch {
+                guard !Task.isCancelled else { return }
+                jumpIsRunning = false; timeNavigationError(error)
+            }
+        }
     }
 
     func selectSign(_ index: Int) { selectedPlanet = nil; selectedSign = index; selectedAspect = nil; selectedHouse = nil; selectedRecord = nil; showInspector = true }
@@ -479,16 +600,21 @@ final class WorkspaceModel: ObservableObject {
     }
     func cancelReport() { reportTask?.cancel(); reportIsRunning = false }
 
-    func runComparison(transit: Bool) {
+    func runComparison(transit: Bool, debounce: Bool = false, selectEvent: TransitEvent? = nil) {
         invalidateReport()
         let primary = input, other = secondaryInput, options = preferences
         reportTitle = transit ? L10n.text("Транзиты к натальной карте") : L10n.text("Синастрия")
         reportIsRunning = true
         reportTask = Task {
             do {
+                if debounce { try await Task.sleep(for: .milliseconds(100)) }
                 let result = try await engine.comparison(primary, secondary: other, transit: transit, preferences: options)
                 guard !Task.isCancelled else { return }
                 comparison = result; reportIsRunning = false
+                if let event = selectEvent, section == .transits,
+                    let aspect = result.aspects.first(where: {
+                        $0.first == event.primaryID && $0.second == event.transitID && $0.kind == event.aspectID
+                    }) { selectComparisonAspect(aspect) }
             } catch is CancellationError { }
             catch { if !Task.isCancelled { reportIsRunning = false; errorMessage = error.localizedDescription } }
         }
