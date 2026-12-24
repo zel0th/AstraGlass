@@ -6,27 +6,28 @@ import UniformTypeIdentifiers
 @MainActor
 final class WorkspaceModel: ObservableObject {
     @Published var title = L10n.text("Пример · 1 января 2000") {
-        didSet { if title != oldValue { invalidateDerivedResults() } }
+        didSet { if title != oldValue { pauseTimeAnimation(); invalidateDerivedResults() } }
     }
     @Published var place = L10n.text("Москва") {
-        didSet { if place != oldValue { invalidateDerivedResults() } }
+        didSet { if place != oldValue { pauseTimeAnimation(); invalidateDerivedResults() } }
     }
     @Published var input = ChartInput() {
-        didSet { if input != oldValue { invalidateChart(); invalidateDerivedResults() } }
+        didSet { if input != oldValue && !committingAnimationFrame { pauseTimeAnimation(); invalidateChart(); invalidateDerivedResults() } }
     }
     @Published var secondaryInput = ChartInput(year: 2000, month: 6, day: 1) {
         didSet {
-            if secondaryInput != oldValue {
+            if secondaryInput != oldValue && !committingAnimationFrame {
+                pauseTimeAnimation()
                 let preserve = Self.sameTransitMonth(secondaryInput, oldValue)
                 invalidateDerivedResults(preserveTimeline: preserve)
             }
         }
     }
     @Published var secondaryTitle = L10n.text("Вторая карта") {
-        didSet { if secondaryTitle != oldValue { invalidateDerivedResults() } }
+        didSet { if secondaryTitle != oldValue { pauseTimeAnimation(); invalidateDerivedResults() } }
     }
     @Published var secondaryPlace = L10n.text("Москва") {
-        didSet { if secondaryPlace != oldValue { invalidateDerivedResults() } }
+        didSet { if secondaryPlace != oldValue { pauseTimeAnimation(); invalidateDerivedResults() } }
     }
     @Published var snapshot: ChartSnapshot?
     @Published var selectedPlanet: Int?
@@ -37,6 +38,7 @@ final class WorkspaceModel: ObservableObject {
     @Published var section: AppSection? = .chart {
         didSet {
             guard section != oldValue else { return }
+            pauseTimeAnimation()
             if oldValue == .transits && section != .transits { cancelTimelineWork(clearEvents: false) }
             if isComparisonSection || oldValue == .relationships || oldValue == .transits {
                 selectedSign = nil
@@ -51,7 +53,9 @@ final class WorkspaceModel: ObservableObject {
     private var secondaryChartID: UUID?
     private let chartDatabase: ChartDatabase
     @Published var isCalculating = false
-    @Published var errorMessage: String?
+    @Published var errorMessage: String? {
+        didSet { if errorMessage != nil { pauseTimeAnimation() } }
+    }
     @Published var databaseNotice: String?
     @Published var comparison: ComparisonSnapshot?
     @Published var comparisonPlanet: Int?
@@ -60,7 +64,9 @@ final class WorkspaceModel: ObservableObject {
     @Published var report = ""
     @Published var reportTitle = L10n.text("Положения планет")
     @Published var reportIsRunning = false
-    @Published var showEditor = false
+    @Published var showEditor = false {
+        didSet { if showEditor { pauseTimeAnimation() } }
+    }
     @Published var editingSecondary = false
     @Published var creatingChart = false
     @Published var showInspector = true
@@ -78,6 +84,7 @@ final class WorkspaceModel: ObservableObject {
     @Published var preferences: ChartPreferences = WorkspaceModel.loadPreferences() {
         didSet {
             guard preferences != oldValue else { return }
+            pauseTimeAnimation()
             if let data = try? JSONEncoder().encode(preferences) { UserDefaults.standard.set(data, forKey: "chartPreferences") }
             invalidateDerivedResults()
             calculate()
@@ -89,8 +96,20 @@ final class WorkspaceModel: ObservableObject {
         return value.normalized
     }
     @Published var timeStep = ChartTimeStep(rawValue: UserDefaults.standard.string(forKey: "chartTimeStep") ?? "") ?? .day {
-        didSet { UserDefaults.standard.set(timeStep.rawValue, forKey: "chartTimeStep") }
+        didSet {
+            if timeStep != oldValue { pauseTimeAnimation() }
+            UserDefaults.standard.set(timeStep.rawValue, forKey: "chartTimeStep")
+        }
     }
+    @Published var animationSpeed = ChartAnimationSpeed(rawValue: UserDefaults.standard.integer(forKey: "chartAnimationSpeed")) ?? .normal {
+        didSet { UserDefaults.standard.set(animationSpeed.rawValue, forKey: "chartAnimationSpeed") }
+    }
+    @Published private(set) var animationDirection = 0
+    var isAnimatingTime: Bool { animationDirection != 0 }
+    private var animationTask: Task<Void, Never>?
+    private var committingAnimationFrame = false
+    private let unsavedCalendarNamespace = UUID()
+
     @Published private(set) var transitEvents: [TransitEvent]?
     @Published private(set) var timelineIsRunning = false
     @Published private(set) var jumpIsRunning = false
@@ -251,6 +270,7 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func calculate(debounce: Bool = false) {
+        pauseTimeAnimation()
         invalidateChart()
         let chart = input
         isCalculating = true
@@ -331,6 +351,7 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func changeTime(direction: Int) {
+        pauseTimeAnimation()
         guard canNavigateTime else { return }
         do {
             if isComparisonSection {
@@ -347,12 +368,91 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func chooseTransitDay(_ day: Int) {
+        pauseTimeAnimation()
         guard section == .transits, canNavigateTime, day != secondaryInput.day else { return }
         do {
             secondaryInput = try ChartTimeNavigation.chooseDay(day, in: secondaryInput)
             secondaryChartID = nil
             runComparison(transit: true, debounce: true)
         } catch { timeNavigationError(error) }
+    }
+
+    /// The next frame is calculated before replacing the current frame. No
+    /// timer-driven overlapping engine requests and no stale chart/date pairing.
+    var canAnimateTime: Bool {
+        canNavigateTime && !isCalculating && !reportIsRunning && !timelineIsRunning && !jumpIsRunning
+    }
+
+    func pauseTimeAnimation() {
+        animationTask?.cancel()
+        animationTask = nil
+        if animationDirection != 0 { animationDirection = 0 }
+    }
+
+    func startTimeAnimation(direction: Int) {
+        guard direction == 1 || direction == -1, canAnimateTime else { return }
+        pauseTimeAnimation()
+        let scope = section
+        let comparing = isComparisonSection
+        animationDirection = direction
+        animationTask = Task { [weak self] in
+            while let self, !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: self.animationSpeed.interval)
+                    try Task.checkCancellation()
+                    guard self.section == scope, self.canNavigateTime else {
+                        self.pauseTimeAnimation(); return
+                    }
+                    let primary = self.input
+                    let other = self.secondaryInput
+                    let options = self.preferences
+                    let started = Date()
+                    let next = try ChartTimeNavigation.advance(comparing ? other : primary, step: self.timeStep, direction: direction)
+                    if comparing {
+                        let result = try await self.engine.comparison(primary, secondary: next, transit: scope == .transits, preferences: options)
+                        try Task.checkCancellation()
+                        guard self.section == scope, self.input == primary, self.secondaryInput == other, self.preferences == options else {
+                            self.pauseTimeAnimation(); return
+                        }
+                        self.committingAnimationFrame = true
+                        self.secondaryInput = next
+                        self.committingAnimationFrame = false
+                        self.secondaryChartID = nil
+                        self.comparisonAspect = nil
+                        self.report = ""
+                        self.invalidateGraphic()
+                        self.selectedHouse = nil; self.selectedSign = nil
+                        if !Self.sameTransitMonth(next, other) { self.cancelTimelineWork(clearEvents: true) }
+                        self.comparison = result
+                    } else {
+                        let result = try await self.engine.calculate(next, preferences: options)
+                        try Task.checkCancellation()
+                        guard self.section == scope, self.input == primary, self.preferences == options else {
+                            self.pauseTimeAnimation(); return
+                        }
+                        self.committingAnimationFrame = true
+                        self.input = next
+                        self.committingAnimationFrame = false
+                        // Animation is exploratory. Never silently replace a saved birth date.
+                        self.currentChartID = nil
+                        self.invalidateDerivedResults()
+                        self.selectedAspect = nil
+                        self.selectedHouse = nil; self.selectedSign = nil
+                        self.snapshot = result
+                        if let selected = self.selectedPlanet, !result.positions.contains(where: { $0.id == selected }) {
+                            self.selectedPlanet = nil
+                        }
+                        self.lastCalculation = Date().timeIntervalSince(started)
+                    }
+                } catch is CancellationError { return }
+                catch {
+                    guard !Task.isCancelled else { return }
+                    self.pauseTimeAnimation()
+                    self.timeNavigationError(error)
+                    return
+                }
+            }
+        }
     }
 
     private func timeNavigationError(_ error: Error) {
@@ -376,6 +476,7 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func loadTransitTimeline() {
+        pauseTimeAnimation()
         guard section == .transits, !timelineIsRunning else { return }
         cancelTimelineWork(clearEvents: true)
         let primary = input, other = secondaryInput, options = preferences
@@ -394,6 +495,7 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func jumpToTransit(_ event: TransitEvent) {
+        pauseTimeAnimation()
         guard section == .transits, transitEvents?.contains(event) == true else { return }
         jumpTask?.cancel()
         let primary = input, other = secondaryInput, options = preferences
@@ -433,6 +535,7 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func save() {
+        pauseTimeAnimation()
         do {
             let item = try chartDatabase.save(SavedChart(title: title, place: place, input: input), id: currentChartID)
             currentChartID = item.id
@@ -452,10 +555,30 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func openStoredChart(_ item: StoredChart, secondary: Bool = false) {
+        pauseTimeAnimation()
         do {
             try applyChart(item.chart, secondary: secondary)
             if secondary { secondaryChartID = item.id; section = .relationships }
             else { currentChartID = item.id; section = .chart }
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    func setChartMetadata(_ item: StoredChart, category: ChartCategory?, favorite: Bool) {
+        do {
+            try chartDatabase.updateMetadata(id: item.id, category: category, favorite: favorite)
+            reloadCharts()
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    func compareStoredCharts(primary: StoredChart, secondary: StoredChart) {
+        pauseTimeAnimation()
+        guard primary.id != secondary.id else { return }
+        do {
+            try applyChart(primary.chart)
+            try applyChart(secondary.chart, secondary: true)
+            currentChartID = primary.id; secondaryChartID = secondary.id
+            section = .relationships
+            runComparison(transit: false)
         } catch { errorMessage = error.localizedDescription }
     }
 
@@ -470,7 +593,34 @@ final class WorkspaceModel: ObservableObject {
 
     func revealChartDatabase() { NSWorkspace.shared.activateFileViewerSelecting([chartDatabase.url]) }
 
+    func restoreChartDatabase() {
+        pauseTimeAnimation()
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = L10n.text("Восстановить предыдущую базу карт?", "Restore the previous chart database?")
+        alert.informativeText = L10n.text("Текущая база будет сохранена отдельным файлом, даже если повреждена. Затем будет открыта последняя резервная копия.", "The current database will be preserved as a separate file, even if it is corrupt. Then the last backup will be opened.")
+        alert.addButton(withTitle: L10n.text("Отмена", "Cancel"))
+        alert.addButton(withTitle: L10n.text("Восстановить", "Restore"))
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
+        do {
+            try chartDatabase.restoreBackup()
+            currentChartID = nil; secondaryChartID = nil
+            reloadCharts()
+            databaseNotice = L10n.text("Резервная копия восстановлена. Откройте сохранённую карту заново.", "Backup restored. Reopen a saved chart.")
+            section = .savedCharts
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    func openReleases() {
+        pauseTimeAnimation()
+        if let url = URL(string: "https://github.com/zel0th/AstraGlass/releases") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+
     func importChartDatabase() {
+        pauseTimeAnimation()
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]; panel.allowsMultipleSelection = false
         panel.title = L10n.text("Импортировать базу карт", "Import chart database")
@@ -487,6 +637,7 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func exportChartDatabase() {
+        pauseTimeAnimation()
         let panel = NSSavePanel(); panel.allowedContentTypes = [.json]
         panel.title = L10n.text("Экспортировать базу карт", "Export chart database")
         panel.nameFieldStringValue = "AstraGlass-charts.json"
@@ -510,6 +661,7 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func exportChart() {
+        pauseTimeAnimation()
         let chart = SavedChart(title: title, place: place, input: input)
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
@@ -523,6 +675,7 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func open(secondary: Bool = false) {
+        pauseTimeAnimation()
         let panel = NSOpenPanel(); panel.allowedContentTypes = [.json]; panel.allowsMultipleSelection = false
         panel.title = secondary ? L10n.text("Открыть вторую карту") : L10n.text("Открыть карту")
         guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -551,6 +704,7 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func importLibrary(showLibrary: Bool = true) {
+        pauseTimeAnimation()
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json, .applicationBundle]
         panel.allowsMultipleSelection = false
@@ -569,6 +723,7 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func exportReport() {
+        pauseTimeAnimation()
         guard !report.isEmpty else { return }
         let contents = report, name = reportTitle
         let panel = NSSavePanel(); panel.allowedContentTypes = [.plainText]; panel.nameFieldStringValue = name + ".txt"
@@ -578,6 +733,7 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func runReport(options: [String]? = nil, name: String? = nil) {
+        pauseTimeAnimation()
         invalidateReport()
         let chart = input
         let arguments = options ?? selectedReport.options(input: chart)
@@ -601,6 +757,7 @@ final class WorkspaceModel: ObservableObject {
     func cancelReport() { reportTask?.cancel(); reportIsRunning = false }
 
     func runComparison(transit: Bool, debounce: Bool = false, selectEvent: TransitEvent? = nil) {
+        pauseTimeAnimation()
         invalidateReport()
         let primary = input, other = secondaryInput, options = preferences
         reportTitle = transit ? L10n.text("Транзиты к натальной карте") : L10n.text("Синастрия")
@@ -669,6 +826,7 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func exportNativeChart(pdf: Bool) {
+        pauseTimeAnimation()
         guard let snapshot = displaySnapshot else { return }
         let chartTitle = title
         let content = ChartExportPage(snapshot: snapshot, title: chartTitle, subtitle: place + " · " + dateSummary, system: calculationSummary)
@@ -688,6 +846,46 @@ final class WorkspaceModel: ObservableObject {
                 try png.write(to: url, options: .atomic)
             }
         } catch { errorMessage = error.localizedDescription }
+    }
+
+    func exportComparisonPDF() {
+        pauseTimeAnimation()
+        guard comparisonIsVisible, let result = comparison else { return }
+        let primaryTitle = title, otherTitle = secondaryTitle
+        let primarySubtitle = place + " · " + dateSummary
+        let otherSubtitle = secondaryPlace + " · " + secondaryDateSummary
+        let system = calculationSummary
+        let panel = NSSavePanel(); panel.allowedContentTypes = [.pdf]
+        panel.nameFieldStringValue = result.transit ? "AstraGlass-transits.pdf" : "AstraGlass-synastry.pdf"
+        panel.title = L10n.text("Экспорт сравнения в PDF", "Export comparison as PDF")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try ChartPDFExporter.exportComparison(url: url, result: result,
+                primaryTitle: primaryTitle, primarySubtitle: primarySubtitle,
+                secondaryTitle: otherTitle, secondarySubtitle: otherSubtitle, system: system)
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    func exportTransitCalendar() {
+        pauseTimeAnimation()
+        guard section == .transits, let events = transitEvents, !events.isEmpty,
+              !timelineIsRunning, !jumpIsRunning else { return }
+        let namespace = (currentChartID ?? unsavedCalendarNamespace).uuidString
+        let entries = events.compactMap { event -> TransitCalendar.Entry? in
+            guard let definition = ChartPreferences.aspectDefinitions.first(where: { $0.id == event.aspectID }) else { return nil }
+            let summary = AstroStyle.name(event.primaryID) + " · " + L10n.text(definition.name, definition.nameEN) + " · " + AstroStyle.name(event.transitID)
+            let description = L10n.text("Приблизительный расчёт Astrolog: время уточняется при выборе события в AstraGlass. Это не прогноз событий жизни.", "Approximate Astrolog calculation: select the event in AstraGlass to refine its time. This is not a prediction of life events.")
+            return TransitCalendar.Entry(uid: namespace + "-" + event.id + "@astraglass.local",
+                date: event.candidate, summary: summary, description: description)
+        }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "ics") ?? .plainText]
+        panel.nameFieldStringValue = "AstraGlass-transits-\(secondaryInput.year)-\(secondaryInput.month).ics"
+        panel.title = L10n.text("Экспорт календаря транзитов", "Export transit calendar")
+        panel.message = L10n.text("Сохранение локального файла с приблизительными моментами аспектов. События не добавляются в календарь автоматически.", "Save a local file with approximate aspect times. Events are not added to your calendar automatically.")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try TransitCalendar.render(entries).write(to: url, options: .atomic) }
+        catch { errorMessage = error.localizedDescription }
     }
 
     private func exportPassages(for chart: ChartSnapshot) -> [InterpretationRecord] {

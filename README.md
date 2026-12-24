@@ -1,6 +1,6 @@
 # AstraGlass
 
-Приложение **AstraGlass 0.3.11** для macOS 27 (Apple silicon). [Скачать DMG и ZIP](https://github.com/zel0th/AstraGlass/releases/tag/v0.3.11) · [Изменения и проверки](docs/RELEASE-0.3.11.md). Откройте DMG и перетащите AstraGlass в «Программы». Astrolog 8.0 уже встроен в приложение; отдельная установка не нужна.
+Текущая ветка: **AstraGlass 0.3.12 (сборка 16, CI preview)** для macOS 27 (Apple silicon). Preview ещё не прошёл нативный прогон и не опубликован как релиз. Последний стабильный выпуск: **0.3.11**. [Скачать DMG и ZIP](https://github.com/zel0th/AstraGlass/releases/tag/v0.3.11) · [Изменения и проверки](docs/RELEASE-0.3.11.md). Откройте DMG и перетащите AstraGlass в «Программы». Astrolog 8.0 уже встроен в приложение; отдельная установка не нужна.
 
 Нативное приложение для **macOS 27 и Apple silicon**: расчёты Astrolog 8.0, интерфейс SwiftUI с системными элементами Liquid Glass и поддержка локальной библиотеки трактовок Авессалома Подводного.
 
@@ -17,6 +17,14 @@ AstraGlass использует настоящий движок Astrolog, а н�
 - Экспорт натальной карты в PDF/PNG, графики Astrolog в PNG/BMP, текстовых отчётов в TXT; сохранение и открытие карт в собственном JSON-формате.
 - Поиск по локальным текстам без учёта регистра и е/ё, указание первоисточника каждого раздела, импорт пользовательского индекса.
 - Светлое, тёмное и системное оформление, изменяемые боковые панели, стандартные меню и сочетания клавиш.
+
+### 0.3.12 (CI preview, не релиз)
+
+- «Время»: воспроизведение вперёд/назад, пауза (⌘⇧P), до 1/2/4 шагов в секунду. Выберите минуту, час, сутки или месяц. Следующий кадр вычисляется Astrolog без искусственной интерполяции; предыдущая дата и карта остаются до готовности. Изменение данных и уход с карты останавливают воспроизведение. Изменённое время – рабочая копия, исходная сохранённая карта не перезаписывается.
+- «Мои карты»: присвойте категорию «Человек»/«Событие», отметьте звёздочкой и фильтруйте. Нажмите «Для сравнения» у основной карты, затем «Сравнить» у второй. Дата, координаты и историческое смещение UTC сохраняются. «Восстановить…» требует подтверждения, проверяет резервную копию и сохраняет текущую базу отдельным файлом.
+- В транзитах после поиска событий месяца доступен экспорт ICS. Время предварительное, из поиска Astrolog; щелчок по строке отдельно уточняет его до минуты. Файл содержит UTC и не добавляет событий в календарь автоматически.
+- «Сравнение в PDF…»: двойная карта, таблицы обеих карт и межкартные аспекты; без авторских трактовок. Расчёт положений не является научно обоснованным прогнозом событий жизни.
+- «Справка → Проверить обновления на GitHub…» открывает страницу официальных выпусков. Автообновления и загрузки из приложения нет. Нативный прогон и оценка плавности новой ветки пока не подтверждены.
 
 [Подробное сравнение с Astrolog](docs/FEATURES.md) · [Начало работы](docs/GETTING_STARTED.md) · [Измерения производительности](docs/PERFORMANCE.md) · [Изменения 0.3.11](docs/RELEASE-0.3.11.md)
 
@@ -65,7 +73,7 @@ bash scripts/build.sh
 
 Движок поддерживает файлы Swiss Ephemeris. Без внешних файлов основные планеты рассчитываются встроенной моделью Moshier; Хирон, астероиды и некоторые дополнительные объекты требуют соответствующих эфемерид. Недоступный объект исключается из результатов, а не показывается в нулевом градусе. Подробности сборки и адаптации находятся в [Engine/README.md](Engine/README.md).
 
-Настройки управляют 22 объектами и 24 видами аспектов во всех видах расчёта. Круг показывает выбранные доступные объекты; отсутствующие эфемериды отмечаются явно. Графические режимы Astrolog отображаются как рассчитанные изображения; интерактивное вращение сферы и непрерывная анимация времени ещё не перенесены.
+Настройки управляют 22 объектами и 24 видами аспектов во всех видах расчёта. Круг показывает выбранные доступные объекты; отсутствующие эфемериды отмечаются явно. Графические режимы Astrolog отображаются как рассчитанные изображения; интерактивное вращение сферы и анимация этих отдельных графических режимов ещё не перенесены.
 
 ## Проверка
 
@@ -90,3 +98,5 @@ python3 scripts/benchmark.py
 AstraGlass is a native macOS 27 astrology application for Apple silicon, built with SwiftUI and system Liquid Glass controls. It combines the real Astrolog 8.0 engine with natal charts, synastry and transit reports, eleven graphics presets, natal chart PDF/PNG export, and a searchable local interpretation library. Users import their own Podvodny documents; the public repository does not redistribute the books. This release does not claim complete parity with every original Astrolog UI, animation, or macro feature. The source is licensed under AGPL-3.0-or-later.
 
 Шрифт `AstraGlass Astrology` создан из Astronomicon Roberto Corona (SIL OFL 1.1) и ASCII-глифов DejaVu Sans. Исходные шрифты, лицензии и скрипт воспроизведения включены в репозиторий; обычная сборка использует готовый TTF. Источник: https://astronomicon.co/en/astronomicon-fonts/.
+
+In the staged, unreleased development branch: sequential forward/back time playback (up to 1/2/4 steps per second), saved person/event categories and favorites, direct catalog comparison, explicit recover-from-backup preserving the current bytes, local UTC ICS exports of approximate monthly transit candidates, and comparison PDF without interpretation passages. Help opens the official GitHub releases page; no automatic update or download. Native GUI/build verification is pending.

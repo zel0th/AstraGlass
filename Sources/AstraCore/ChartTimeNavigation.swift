@@ -13,6 +13,19 @@ enum ChartTimeStep: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+enum ChartAnimationSpeed: Int, CaseIterable, Identifiable, Sendable {
+    case slow = 1, normal = 2, fast = 4
+    var id: Int { rawValue }
+    var interval: Duration { .milliseconds(1000 / rawValue) }
+    var title: String {
+        switch self {
+        case .slow: L10n.text("1 шаг/с", "1 step/s")
+        case .normal: L10n.text("2 шага/с", "2 steps/s")
+        case .fast: L10n.text("4 шага/с", "4 steps/s")
+        }
+    }
+}
+
 /// Minutes and hours advance elapsed time; civil days/months retain the wall
 /// clock. Fixed-offset charts use Astrolog's own historical calendar.
 enum ChartTimeNavigation {

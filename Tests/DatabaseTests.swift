@@ -15,8 +15,15 @@ struct DatabaseTests {
         let updated = try db.save(chart, id: first.id)
         let reloaded = try ChartDatabase(url: url).load()
         require(reloaded.count == 1 && reloaded[0].chart == chart && updated.id == first.id, "Edit and reopen without duplicates")
+        try db.updateMetadata(id: first.id, category: .person, favorite: true)
+        let categorized = try db.load()[0]
+        require(categorized.category == .person && categorized.isFavorite && categorized.chart == chart,
+                "Catalog labels must not alter birth data")
+        let preserved = try db.save(chart, id: first.id)
+        require(preserved.category == .person && preserved.isFavorite, "Edits preserve catalog metadata")
         let second = try db.save(SavedChart(title: "Вторая карта", place: "Хельсинки", input: ChartInput()))
         require(try db.load().count == 2, "New record has distinct identity")
+        require(second.category == nil && !second.isFavorite, "No personal category fabricated for legacy/new records")
         let backup = folder.appendingPathComponent("charts.backup.json")
         require(try ChartDatabase(url: backup).load().count == 1, "Backup contains the previous valid state")
         let exported = folder.appendingPathComponent("export.json")
@@ -57,6 +64,16 @@ struct DatabaseTests {
         let bad = Data("broken JSON".utf8); try bad.write(to: url)
         do { _ = try db.save(chart); fatalError("Must refuse corrupted database") } catch { }
         require(try Data(contentsOf: url) == bad, "Corrupt database must not be overwritten")
+        let expectedRestore = try Data(contentsOf: db.backupURL)
+        let backupBefore = try db.restoreBackup()
+        guard let backupBefore else { fatalError("Restore must preserve prior bytes") }
+        require(try Data(contentsOf: backupBefore) == bad, "Restore preserves even corrupted prior data")
+        require(try Data(contentsOf: url) == expectedRestore, "Restore restores exact backup bytes")
+        require(try db.load().count == 2, "Restore validates and recovers last good database")
+        require(try Data(contentsOf: db.backupURL) == expectedRestore, "Restore leaves backup unchanged")
+        try bad.write(to: db.backupURL)
+        do { _ = try db.restoreBackup(); fatalError("Invalid backup must fail") } catch { }
+        require(try Data(contentsOf: url) == expectedRestore, "Invalid backup does not alter current database")
         print("Database: CRUD, backup, full round trip, repeat import, newer/older revision merge, local-only records, 4 invalid imports and empty export passed")
     }
 }

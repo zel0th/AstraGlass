@@ -1,7 +1,7 @@
 name: AstraGlass public macOS build
 on:
   push:
-    branches: [main, 'release/0.3.11']
+    branches: [main, 'release/0.3.11', 'codex/astraglass-playback-catalog-review']
   workflow_dispatch:
 
 permissions:
@@ -36,6 +36,7 @@ jobs:
           python3 scripts/test-engine-preferences.py
           bash scripts/test-resources.sh
           bash scripts/test-workspace.sh
+          bash scripts/test-database.sh
           bash scripts/test-pdf.sh
       - name: Package and verify signed public binaries
         run: |
@@ -48,7 +49,7 @@ jobs:
           shasum -a 256 -c SHA256SUMS
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: astraglass-public
+          name: ${{ github.ref == 'refs/heads/codex/astraglass-playback-catalog-review' && 'astraglass-preview-0.3.12' || 'astraglass-public' }}
           retention-days: 7
           if-no-files-found: error
           path: |

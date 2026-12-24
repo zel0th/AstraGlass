@@ -18,6 +18,84 @@ struct WorkspaceTests {
         }
     }
 
+    static func checkPlaybackAndCalendar(engine: AstrologEngine, folder: URL) async throws {
+        let oldStep = UserDefaults.standard.object(forKey: "chartTimeStep")
+        let oldSpeed = UserDefaults.standard.object(forKey: "chartAnimationSpeed")
+        defer {
+            UserDefaults.standard.set(oldStep, forKey: "chartTimeStep")
+            UserDefaults.standard.set(oldSpeed, forKey: "chartAnimationSpeed")
+        }
+        let model = WorkspaceModel(engine: engine, databaseURL: folder.appendingPathComponent("playback/charts.json"))
+        model.timeStep = .hour
+        model.animationSpeed = .fast
+        model.input = ChartInput(year: 2020, month: 11, day: 1, hour: 1, minute: 30, utcOffset: -4,
+                                 timeZoneIdentifier: "America/New_York", usesAutomaticTimeZone: true)
+        model.calculate()
+        try await waitUntilFinished { model.isCalculating }
+        let start = model.input
+        model.startTimeAnimation(direction: 1)
+        try require(model.isAnimatingTime && model.snapshot != nil, "Playback keeps the prior real frame visible")
+        let deadline = Date().addingTimeInterval(8)
+        while model.input == start && Date() < deadline {
+            try require(model.snapshot != nil, "Playback must not clear the visible frame")
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        model.pauseTimeAnimation()
+        let paused = model.input
+        let expected = try ChartTimeNavigation.advance(start, step: .hour, direction: 1)
+        try require(paused == expected && paused.utcOffset == -5 && paused.hour == 1, "Playback visits repeated DST occurrence")
+        let real = try await engine.calculate(paused, preferences: model.preferences)
+        try require(model.snapshot?.julianDay == real.julianDay, "Visible frame matches displayed civil time")
+        try await Task.sleep(for: .milliseconds(500))
+        try require(model.input == paused && !model.isAnimatingTime, "Pause prevents late publication")
+        model.startTimeAnimation(direction: -1)
+        model.section = .savedCharts
+        try await Task.sleep(for: .milliseconds(500))
+        try require(model.input == paused && !model.isAnimatingTime, "Leaving the chart stops playback")
+        let first = try ChartTimeNavigation.instant(start)
+        let second = try ChartTimeNavigation.instant(paused)
+        let entries = [TransitCalendar.Entry(uid: "fold-a@fixture", date: first,
+                       summary: "Длинное описание " + String(repeating: "Событие,; ", count: 10), description: "Line 1\nLine 2"),
+                       TransitCalendar.Entry(uid: "fold-b@fixture", date: second, summary: "Fold B", description: "Fixture")]
+        let calendar = String(decoding: TransitCalendar.render(entries, generatedAt: Date(timeIntervalSince1970: 0)), as: UTF8.self)
+        try require(calendar.contains("DTSTART:20201101T053000Z") && calendar.contains("DTSTART:20201101T063000Z"),
+                    "ICS distinguishes repeated local-time instants in UTC")
+        try require(calendar.contains("Line 1\\nLine 2") && calendar.contains("BEGIN:VCALENDAR") && calendar.contains("END:VCALENDAR"),
+                    "Calendar escapes text and emits complete envelope")
+        try require(calendar.components(separatedBy: "\r\n").allSatisfy { $0.utf8.count <= 75 } &&
+                    calendar.contains("\r\n ") && calendar.contains("\\,\\;"),
+                    "Calendar folds UTF-8 at RFC byte boundaries and escapes commas/semicolons")
+        let catalog = WorkspaceModel(engine: engine, databaseURL: folder.appendingPathComponent("catalog/charts.json"))
+        catalog.creatingChart = true
+        try catalog.commitEditorChart(SavedChart(title: "Fixture A", place: "Test", input: start), secondary: false)
+        let a = catalog.savedCharts[0]
+        catalog.creatingChart = true
+        try catalog.commitEditorChart(SavedChart(title: "Fixture B", place: "Test", input: paused), secondary: false)
+        let b = catalog.savedCharts.first { $0.id != a.id }!
+        catalog.setChartMetadata(a, category: .person, favorite: true)
+        catalog.setChartMetadata(b, category: .event, favorite: false)
+        let saved = catalog.savedCharts
+        let pickedA = saved.first { $0.id == a.id }!, pickedB = saved.first { $0.id == b.id }!
+        try require(pickedA.isFavorite && pickedA.category == .person && pickedB.category == .event,
+                    "Catalog favorites and categories persist separately from chart data")
+        catalog.compareStoredCharts(primary: pickedA, secondary: pickedB)
+        try await waitUntilFinished { catalog.isCalculating || catalog.reportIsRunning }
+        try require(catalog.input == start && catalog.secondaryInput == paused && catalog.comparison?.transit == false,
+                    "Catalog comparison uses the selected directed primary and secondary")
+        catalog.timeStep = .hour; catalog.animationSpeed = .fast
+        catalog.startTimeAnimation(direction: 1)
+        let comparisonDeadline = Date().addingTimeInterval(10)
+        while catalog.secondaryInput == paused && Date() < comparisonDeadline {
+            try require(catalog.comparison != nil, "Biwheel stays visible during playback")
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        catalog.pauseTimeAnimation()
+        try require(catalog.input == start && catalog.secondaryInput != paused && catalog.savedCharts == saved,
+                    "Comparison playback never mutates the selected primary or saved records")
+        let reopened = WorkspaceModel(engine: engine, databaseURL: folder.appendingPathComponent("catalog/charts.json"))
+        try require(reopened.savedCharts == saved, "Catalog and saved inputs survive relaunch")
+    }
+
     static func checkTimeNavigation(engine: AstrologEngine, folder: URL) async throws {
         let oldStep = UserDefaults.standard.object(forKey: "chartTimeStep")
         defer { UserDefaults.standard.set(oldStep, forKey: "chartTimeStep") }
@@ -269,6 +347,8 @@ struct WorkspaceTests {
 
             try await checkTimeNavigation(engine: engine, folder: dbFolder)
             checks.append("Calendar/DST and rapid primary/secondary time navigation")
+            try await checkPlaybackAndCalendar(engine: engine, folder: dbFolder)
+            checks.append("Real-ephemeris playback through DST fold, atomic frame, cancellation, private UTC calendar format")
             try await checkTransitTimeline(engine: engine, folder: dbFolder)
             checks.append("Typed Astrolog transit events, nearest-minute jump, preferences and cancellation")
 

@@ -43,6 +43,41 @@ enum ChartPDFExporter {
         try writer.finish(at: url)
     }
 
+    /// Export the actual directed comparison grid, not a second natal report.
+    /// No author excerpts are included in this local comparison document.
+    static func exportComparison(url: URL, result: ComparisonSnapshot,
+                                 primaryTitle: String, primarySubtitle: String,
+                                 secondaryTitle: String, secondarySubtitle: String,
+                                 system: String) throws {
+        let heading = result.transit ? L10n.text("Транзиты", "Transits") : L10n.text("Синастрия", "Synastry")
+        let writer = try ReportWriter(title: heading)
+        let metadata = "① " + primaryTitle + " · " + primarySubtitle + "\n② " + secondaryTitle + " · " + secondarySubtitle
+        try writer.cover(snapshot: result.primary, title: heading, subtitle: metadata, system: system,
+                         secondarySnapshot: result.secondary, comparisonAspects: result.aspects)
+        writer.newPage()
+        try writer.append(body(L10n.text("Внешнее кольцо и дома принадлежат основной карте; внутреннее кольцо показывает вторую карту. Обе карты используют настройки основной. Расчёт положений не является научно обоснованным прогнозом событий жизни.", "The primary chart supplies the outer ring and houses; the inner ring shows the second chart. Both use the primary chart convention. Positions do not provide scientifically validated predictions of life events.")),
+                          title: L10n.text("Описание сравнения", "About this comparison"))
+        try writer.append(positions(result.primary), title: "① " + primaryTitle)
+        try writer.append(positions(result.secondary), title: "② " + secondaryTitle)
+        if !result.primary.houseCusps.isEmpty {
+            try writer.append(houses(result.primary), title: L10n.text("Дома основной карты", "Primary chart houses"))
+        }
+        let rows = [[L10n.text("① Основная карта", "① Primary chart"),
+                     L10n.text("Аспект", "Aspect"), L10n.text("② Вторая карта", "② Second chart"), L10n.text("Орбис", "Orb")]]
+            + result.aspects.sorted { abs($0.orb) < abs($1.orb) }.map {
+                [AstroStyle.name($0.first), AstroStyle.aspectName($0.angle), AstroStyle.name($0.second),
+                 String(format: "%.2f°", abs($0.orb))]
+            }
+        try writer.append(table(rows, stops: [145, 275, 420]),
+                          title: L10n.text("Межкартные аспекты", "Cross-chart aspects"))
+        let missing = Set(result.primary.unavailableObjects + result.secondary.unavailableObjects)
+        if !missing.isEmpty {
+            try writer.append(body(missing.sorted().map { AstroStyle.name($0) }.joined(separator: ", ")),
+                              title: L10n.text("Недоступные эфемериды: ", "Unavailable ephemerides: "))
+        }
+        try writer.finish(at: url)
+    }
+
     private static func body(_ string: String) -> NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = 3
@@ -144,7 +179,8 @@ private final class ReportWriter {
         }
     }
 
-    func cover(snapshot: ChartSnapshot, title: String, subtitle: String, system: String) throws {
+    func cover(snapshot: ChartSnapshot, title: String, subtitle: String, system: String,
+               secondarySnapshot: ChartSnapshot? = nil, comparisonAspects: [ChartAspect] = []) throws {
         newPage()
         let titleStyle = NSMutableParagraphStyle()
         titleStyle.paragraphSpacing = 10
@@ -161,7 +197,8 @@ private final class ReportWriter {
         cursor -= 12
         let side = Self.pageSize.width - Self.margin * 2
         if cursor - side < Self.bottom + 45 { newPage() }
-        let chart = ChartWheel(snapshot: snapshot, selectedPlanet: 0, select: { _ in })
+        let chart = ChartWheel(snapshot: snapshot, selectedPlanet: 0, select: { _ in },
+                               secondarySnapshot: secondarySnapshot, comparisonAspects: comparisonAspects)
             .frame(width: side, height: side)
             .background(Color.white)
             .environment(\.colorScheme, .light)
@@ -177,9 +214,10 @@ private final class ReportWriter {
         }
         guard rendered else { throw CocoaError(.fileWriteUnknown) }
         cursor -= side + 12
-        try flow(NSAttributedString(string: L10n.text(
-            "Карта, положения и трактовки · Подготовлено в AstraGlass",
-            "Chart, positions and interpretations · Prepared with AstraGlass"), attributes: [
+        let footer = secondarySnapshot == nil
+            ? L10n.text("Карта, положения и трактовки · Подготовлено в AstraGlass", "Chart, positions and interpretations · Prepared with AstraGlass")
+            : L10n.text("Две карты и межкартные аспекты · Подготовлено в AstraGlass", "Two charts and cross-chart aspects · Prepared with AstraGlass")
+        try flow(NSAttributedString(string: footer, attributes: [
                 .font: NSFont.systemFont(ofSize: 9), .foregroundColor: Self.muted
             ]))
     }

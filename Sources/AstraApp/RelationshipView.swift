@@ -20,6 +20,13 @@ struct RelationshipView: View {
                     .background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius: 16))
                 if transit { TransitTimeScale(model: model) }
                 HStack {
+                    TimePlaybackControls(model: model)
+                    Spacer()
+                    Button { model.exportComparisonPDF() } label: {
+                        Label(L10n.text("Сравнение в PDF…", "Comparison PDF…"), systemImage: "square.and.arrow.up")
+                    }.disabled(!model.comparisonIsVisible)
+                }
+                HStack {
                     Picker(L10n.text("Представление", "View"), selection: $showTable) {
                         Text(L10n.text("Карта")).tag(false)
                         Text(L10n.text("Таблица", "Table")).tag(true)
@@ -74,7 +81,7 @@ struct RelationshipView: View {
         }
         }
         .task(id: transit) {
-            if model.comparison?.transit != transit { model.runComparison(transit: transit) }
+            if model.comparison?.transit != transit && !model.reportIsRunning { model.runComparison(transit: transit) }
         }
     }
 
@@ -199,6 +206,9 @@ private struct TransitEventList: View {
             HStack {
                 Text(L10n.text("События месяца", "Monthly events")).font(.headline)
                 Spacer()
+                Button { model.exportTransitCalendar() } label: {
+                    Label(L10n.text("Экспорт ICS…", "Export ICS…"), systemImage: "calendar.badge.plus")
+                }.disabled(model.transitEvents?.isEmpty != false || model.timelineIsRunning || model.jumpIsRunning)
                 if model.timelineIsRunning || model.jumpIsRunning {
                     ProgressView().controlSize(.small)
                     Button(L10n.text("Отмена", "Cancel")) { model.cancelTimelineWork() }

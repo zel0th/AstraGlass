@@ -55,6 +55,23 @@ struct PDFExportTests {
                 "PDF page \(index + 1) is not A4")
             try require(!(page.string ?? "").isEmpty, "Blank PDF page \(index + 1)")
         }
+        let comparative = root.appendingPathComponent(".build/tests/comparison-export.pdf")
+        let secondary = ChartSnapshot(engine: "test fixture", julianDay: 2451546,
+            positions: positions, houseCusps: snapshot.houseCusps, aspects: [], unavailableObjects: [])
+        let comparison = ComparisonSnapshot(primary: snapshot, secondary: secondary,
+            aspects: [ChartAspect(first: 1, second: 7, kind: 2, angle: 180, orb: 1.25)], transit: true)
+        try ChartPDFExporter.exportComparison(url: comparative, result: comparison,
+            primaryTitle: "FIXTUREPRIMARY", primarySubtitle: "01.01.2000 · UTC+03:00",
+            secondaryTitle: "FIXTURESECONDARY", secondarySubtitle: "02.01.2000 · UTC+03:00",
+            system: "Fixture")
+        guard let comparisonDocument = PDFDocument(url: comparative) else {
+            throw NSError(domain: "PDFExportTests", code: 3, userInfo: [NSLocalizedDescriptionKey: "Unreadable comparison PDF"])
+        }
+        let comparisonText = comparisonDocument.string ?? ""
+        try require(comparisonDocument.pageCount >= 2 && comparisonText.contains("FIXTUREPRIMARY")
+                    && comparisonText.contains("FIXTURESECONDARY") && comparisonText.contains("1.25"),
+                    "Comparison PDF must contain both charts and actual directed aspects")
+        try require(!comparisonText.contains("ФИНАЛЬНЫЙМАРКЕР"), "Comparison PDF excludes author passages")
         print("PDF export: A4, \(document.pageCount) pages, all 45 paragraphs and final Cyrillic marker preserved; deduplication passed.")
     }
 }

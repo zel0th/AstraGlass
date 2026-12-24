@@ -12,11 +12,26 @@ struct SavedChart: Codable, Equatable, Sendable {
     }
 }
 
+enum ChartCategory: String, Codable, CaseIterable, Identifiable, Sendable {
+    case person, event
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .person: L10n.text("Человек", "Person")
+        case .event: L10n.text("Событие", "Event")
+        }
+    }
+}
+
 struct StoredChart: Codable, Identifiable, Equatable, Sendable {
     let id: UUID
     let createdAt: Date
     var updatedAt: Date
     var chart: SavedChart
+    // Optional fields preserve compatibility with database.v1 files.
+    var category: ChartCategory? = nil
+    var favorite: Bool? = nil
+    var isFavorite: Bool { favorite == true }
 }
 
 /// Versioned JSON, atomic replacement and a last-good backup. No personal data
@@ -80,17 +95,56 @@ struct ChartDatabase {
     func save(_ chart: SavedChart, id: UUID? = nil) throws -> StoredChart {
         try chart.validate()
         var charts = try load() // Never silently overwrite an unreadable database.
-        let now = Date()
         let old = charts.first { $0.id == id }
+        let now = Self.nextRevision(after: old?.updatedAt)
         let record = StoredChart(id: old?.id ?? id ?? UUID(), createdAt: old?.createdAt ?? now,
-                                 updatedAt: now, chart: chart)
+                                 updatedAt: now, chart: chart, category: old?.category, favorite: old?.favorite)
         charts.removeAll { $0.id == record.id }; charts.insert(record, at: 0)
         try write(charts)
         return record
     }
 
+    func updateMetadata(id: UUID, category: ChartCategory?, favorite: Bool) throws {
+        var charts = try load()
+        guard let index = charts.firstIndex(where: { $0.id == id }) else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        guard charts[index].category != category || charts[index].isFavorite != favorite else { return }
+        charts[index].category = category
+        charts[index].favorite = favorite
+        charts[index].updatedAt = Self.nextRevision(after: charts[index].updatedAt)
+        try write(charts)
+    }
+
     func remove(id: UUID) throws {
         var charts = try load(); charts.removeAll { $0.id == id }; try write(charts)
+    }
+
+    /// ISO-8601 storage has one-second precision; two edits in the same
+    /// second still need distinct revisions for deterministic merge.
+    private static func nextRevision(after previous: Date?) -> Date {
+        let now = Date()
+        guard let previous else { return now }
+        return max(now, previous.addingTimeInterval(1))
+    }
+
+    var backupURL: URL { url.deletingLastPathComponent().appendingPathComponent("charts.backup.json") }
+
+    /// The caller explicitly confirms this recovery. Validate backup before
+    /// changing anything; preserve any current bytes (even corrupt JSON) under
+    /// an independent name and leave the last-good backup untouched.
+    @discardableResult
+    func restoreBackup() throws -> URL? {
+        let restored = try Data(contentsOf: backupURL)
+        _ = try Self.decode(restored)
+        var previous: URL?
+        if FileManager.default.fileExists(atPath: url.path) {
+            let copy = url.deletingLastPathComponent().appendingPathComponent("charts.pre-restore-" + UUID().uuidString + ".json")
+            try Data(contentsOf: url).write(to: copy, options: .withoutOverwriting)
+            previous = copy
+        }
+        try restored.write(to: url, options: .atomic)
+        return previous
     }
 
     private static func encode(_ charts: [StoredChart]) throws -> Data {
@@ -104,7 +158,7 @@ struct ChartDatabase {
         let directory = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         if FileManager.default.fileExists(atPath: url.path) {
-            try Data(contentsOf: url).write(to: directory.appendingPathComponent("charts.backup.json"), options: .atomic)
+            try Data(contentsOf: url).write(to: backupURL, options: .atomic)
         }
         try data.write(to: url, options: .atomic)
     }

@@ -29,6 +29,7 @@ struct AstraGlassApp: App {
                 Button(L10n.text("Экспортировать карту в JSON…", "Export chart as JSON…")) { model.exportChart() }
                 Button(L10n.text("Импортировать базу карт…", "Import chart database…")) { model.importChartDatabase() }
                 Button(L10n.text("Экспортировать базу карт…", "Export chart database…")) { model.exportChartDatabase() }
+                Button(L10n.text("Восстановить резервную копию…", "Restore backup…")) { model.restoreChartDatabase() }
                 Divider()
                 Button(L10n.text("Изменить данные…")) { model.edit() }.keyboardShortcut("e")
                 Button(L10n.text("Пересчитать")) { model.calculate() }.keyboardShortcut("r")
@@ -36,6 +37,8 @@ struct AstraGlassApp: App {
                 Button(L10n.text("Импортировать тексты…")) { model.importLibrary() }
                 Button(L10n.text("Экспортировать отчёт…")) { model.exportReport() }.disabled(model.report.isEmpty)
                 Button(L10n.text("Карта и трактовки в PDF…")) { model.exportNativeChart(pdf: true) }.disabled(model.snapshot == nil)
+                Button(L10n.text("Сравнение в PDF…", "Comparison PDF…")) { model.exportComparisonPDF() }.disabled(!model.comparisonIsVisible)
+                Button(L10n.text("Календарь транзитов в ICS…", "Transit calendar ICS…")) { model.exportTransitCalendar() }.disabled(model.section != .transits || model.transitEvents?.isEmpty != false)
                 Button(L10n.text("Сохранить карту в PNG…")) { model.exportNativeChart(pdf: false) }.disabled(model.snapshot == nil)
             }
             CommandMenu(L10n.text("Время", "Time")) {
@@ -47,11 +50,24 @@ struct AstraGlassApp: App {
                 Picker(L10n.text("Шаг изменения времени", "Time step"), selection: $model.timeStep) {
                     ForEach(ChartTimeStep.allCases) { step in Text(step.title).tag(step) }
                 }
+                Divider()
+                Button(L10n.text("Анимация вперёд", "Play forward")) { model.startTimeAnimation(direction: 1) }
+                    .disabled(!model.canAnimateTime)
+                Button(L10n.text("Анимация назад", "Play backward")) { model.startTimeAnimation(direction: -1) }
+                    .disabled(!model.canAnimateTime)
+                Button(L10n.text("Пауза анимации", "Pause animation")) { model.pauseTimeAnimation() }
+                    .disabled(!model.isAnimatingTime).keyboardShortcut("p", modifiers: [.command, .shift])
+                Picker(L10n.text("Скорость анимации", "Playback speed"), selection: $model.animationSpeed) {
+                    ForEach(ChartAnimationSpeed.allCases) { speed in Text(speed.title).tag(speed) }
+                }
             }
             CommandGroup(after: .sidebar) {
                 Button(model.showInspector ? L10n.text("Скрыть трактовки") : L10n.text("Показать трактовки")) { model.showInspector.toggle() }.keyboardShortcut("i", modifiers: [.command, .option])
             }
-            CommandGroup(replacing: .help) { Button(L10n.text("Справочник Astrolog 8.0")) { model.openManual() } }
+            CommandGroup(replacing: .help) {
+                Button(L10n.text("Справочник Astrolog 8.0")) { model.openManual() }
+                Button(L10n.text("Проверить обновления на GitHub…", "Check for updates on GitHub…")) { model.openReleases() }
+            }
         }
         Settings { SettingsView(model: model).environment(\.locale, L10n.locale).id(appLanguage) }
             .windowResizability(.contentSize)
@@ -59,6 +75,7 @@ struct AstraGlassApp: App {
 }
 
 struct WorkspaceView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject var model: WorkspaceModel
     @StoredState private var columnVisibility = NavigationSplitViewVisibility.all
     var body: some View {
@@ -119,6 +136,8 @@ struct WorkspaceView: View {
         .sheet(isPresented: $model.showEditor) { ChartEditor(model: model, secondary: model.editingSecondary) }
         .alert("AstraGlass", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) { Button(L10n.text("Понятно")) { model.errorMessage = nil } } message: { Text(model.errorMessage ?? "") }
         .task { if model.snapshot == nil { model.calculate() } }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { model.pauseTimeAnimation() } }
+        .onDisappear { model.pauseTimeAnimation() }
         .frame(minWidth: 1100, minHeight: 600)
     }
 }
@@ -133,6 +152,7 @@ struct ChartDashboard: View {
                 HStack {
                     Text(model.calculationSummary).font(.caption).foregroundStyle(.secondary)
                     Spacer()
+                    TimePlaybackControls(model: model)
                     if model.isCalculating { ProgressView().controlSize(.small) }
                     else { Button { model.section = .planets } label: { Image(systemName: "list.bullet").padding(4) }.buttonStyle(.glass).help(L10n.text("Таблица положений")) }
                 }
