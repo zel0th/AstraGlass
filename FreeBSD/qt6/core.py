@@ -101,7 +101,11 @@ class Engine:
             second=args(w)[:9];second[0]='-qb2';options+=second+['-rc' if index==2 else '-r0','nul','nul']
         return self.run(options+[GRAPHICS[index][2],'-Xw','1200','1000','=Xr','-Xs','200'],graphic=True,timeout=40,cancel=cancel)
     def report(self,v,index,objects,aspects,cancel=lambda:False):
-        return self.run(args(v)+prefs(objects,aspects)+[REPORTS[index][2]],cancel=cancel)
+        # Astrocartography lists nearby atlas cities for every crossing. A full
+        # report may scan 33,702 cities hundreds of times; slow ARM guests
+        # need a longer *bounded* budget, while cancellation stays immediate.
+        switch=REPORTS[index][2]
+        return self.run(args(v)+prefs(objects,aspects)+[switch],timeout=180 if switch=='-L' else 30,cancel=cancel)
     def transits(self,v,w,objects,aspects,cancel=lambda:False):
         w=validate(w)|{'day':1,'hour':0,'minute':0}; second=args(w)[:9];second[0]='-qbt'
         txt=self.run(args(v)+prefs(objects,aspects)+['_d','2880','-t',str(w['month']),str(w['year'])]+second,'--transit-events',timeout=60,cancel=cancel)

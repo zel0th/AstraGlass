@@ -1,16 +1,16 @@
-name: AstraGlass FreeBSD Qt 6 preview
+name: AstraGlass FreeBSD ARM64 Qt 6 preview
 on:
   push:
-    branches: [codex/freebsd-qt6-preview]
+    branches: [codex/freebsd-qt6-arm64-preview]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: astraglass-freebsd-preview
+  group: astraglass-freebsd-arm64-preview
   cancel-in-progress: false
 jobs:
   native:
-    if: github.repository == 'zel0th/AstraGlass' && github.ref == 'refs/heads/codex/freebsd-qt6-preview'
+    if: github.repository == 'zel0th/AstraGlass' && github.ref == 'refs/heads/codex/freebsd-qt6-arm64-preview'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     strategy:
@@ -18,8 +18,6 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - arch: x86_64
-            runner: ubuntu-latest
           - arch: aarch64
             runner: ubuntu-24.04
     steps:
