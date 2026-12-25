@@ -13,7 +13,24 @@ def tr(ru,en): return ru if RU else en
 P=C.PLANETS if RU else C.PLANETS_EN; A=C.ASPECTS if RU else C.ASPECTS_EN; S=C.SIGN_NAMES if RU else C.SIGN_NAMES_EN
 HOUSE_RU=['Плацидус','Кох','Равнодомная','Кампано','Меридианная','Региомонтан','Порфирий','Морин','Топоцентрическая','Алькабициус','Крусинский','Равнодомная (MC)','Пуллен (S.Ratio)','Пуллен (S.Delta)','Целые знаки','Ведическая','Шрипати','Горизонтальная','APC','Картер','Sunshine','Савар A','Без домов','Целые знаки (MC)','Ведическая (MC)','Равнодомная (сбаланс.)','Целые знаки (сбаланс.)','Ведическая (сбаланс.)','Равнодомная (EP)','Целые знаки (EP)','Ведическая (EP)','Равнодомная (Антивертекс)','Целые знаки (Антивертекс)','Ведическая (Антивертекс)','Порфирий (EP)','Порфирий (Антивертекс)','Пуллен (SR, EP)','Пуллен (SR, Антивертекс)','Пуллен (SD, EP)','Пуллен (SD, Антивертекс)']
 HOUSE_EN=['Placidus','Koch','Equal','Campanus','Meridian','Regiomontanus','Porphyry','Morinus','Topocentric','Alcabitius','Krusinski','Equal (MC)','Pullen (S.Ratio)','Pullen (S.Delta)','Whole signs','Vedic','Sripati','Horizon','APC','Carter','Sunshine','Savard A','No houses','Whole signs (MC)','Vedic (MC)','Equal (balanced)','Whole signs (balanced)','Vedic (balanced)','Equal (EP)','Whole signs (EP)','Vedic (EP)','Equal (Antivertex)','Whole signs (Antivertex)','Vedic (Antivertex)','Porphyry (EP)','Porphyry (Antivertex)','Pullen (SR, EP)','Pullen (SR, Antivertex)','Pullen (SD, EP)','Pullen (SD, Antivertex)']; H=HOUSE_RU if RU else HOUSE_EN
-COLORS=['#27a06c','#e75d4e','#5288e3','#4bc9d9','#43a96c','#ed5a53','#dfa052','#b68b53','#50c5d5','#4a85d5','#ed625c','#3fc4a9','#43a96c','#3fc4a9','#b991e5','#dfa052','#159b98','#159b98','#b991e5','#dfa052','#b991e5','#4bc9d9']; AS_COL=['#548de6','#b991e5','#ec6262','#5ab77a','#35b6b0']; E_COL=['#d99b58','#65ad82','#58a9c5','#8186c9']; RULER=[5,4,3,2,1,3,4,10,6,7,8,9]
+# Astrolog 8.0: astrolog.as -YkA/-YkO/-YkC, data.cpp ruler1/kAspA,
+# xdata.cpp rgbbmpDef (dark) and rgbbmpDef2 (light alternative palette).
+ASTRO_DARK={'Red':'#ff0000','Yel':'#ffff00','Gre':'#00ff00','Blu':'#0000ff','Cya':'#00ffff','Mag':'#ff00ff','Mai':'#7f7f00','Mar':'#7f0000','DkG':'#007f00','DkC':'#007f7f','Pur':'#7f007f'}
+ASTRO_LIGHT=ASTRO_DARK|{'Yel':'#9f9f00','Gre':'#009f00','Cya':'#009f9f','Pur':'#9f009f','Mar':'#9f0000'}
+E_KEYS=['Red','Yel','Gre','Blu'];OBJ_KEYS=['Yel','Red','Blu','Gre','Gre','Red','Red','Yel','Gre','Blu','Blu']+['Mag']*5+['DkC']*6
+ASP_KEYS=['Yel','Blu','Red','Gre','Cya','Mag','Mag','Mai','Mai','DkC','DkC','DkC','Mar','Pur','Pur','Mar','Mar','Pur','DkC']+['DkG']*5
+RULER=[5,4,3,2,1,3,4,10,6,7,8,9]
+def palette_for(widget):return ASTRO_DARK if widget.palette().base().color().lightness()<128 else ASTRO_LIGHT
+
+def aspect_keys(a):
+    angle=round(a['angle']);i,j=a['first'],a['second']
+    return [f'aspect-pair:{angle}:{min(i,j)}:{max(i,j)}',f'aspect-planet:{angle}:{i}',f'aspect-planet:{angle}:{j}',f'aspect:{angle}']
+
+def aspect_reference(a):
+    kind=a['kind'];angle=float(a['angle']);orb=float(a['orb'])
+    brief={1:tr('Близость положений в одном участке эклиптики. В традиционной астрологии обозначает сочетание символических качеств объектов.','Nearby ecliptic positions; traditionally symbolizes a combination of the objects’ symbolic qualities.'),2:tr('Противоположные положения на эклиптике. В традиционной астрологии связывается с противопоставлением и необходимостью согласования.','Opposite ecliptic positions; traditionally associated with contrasting qualities and balance.'),3:tr('Четверть круга. В традиционной астрологии связывается с напряжением и необходимостью действия.','A quarter-circle separation; traditionally associated with tension and action.'),4:tr('Треть круга. В традиционной астрологии связывается с гармоничным взаимодействием.','A third-circle separation; traditionally associated with harmonious interaction.'),5:tr('Шестая часть круга. В традиционной астрологии связывается с возможностью сотрудничества.','A sixth-circle separation; traditionally associated with opportunities for cooperation.')}.get(kind,tr('Угловое отношение объектов по традиционной классификации аспектов.','An angular relationship in the traditional classification of aspects.'))
+    return f"{planet(a['first'])} · {aspect(kind)} · {planet(a['second'])}\n{tr('Точный угол','Exact angle')}: {angle:.2f}° · {tr('Орбис','Orb')}: {orb:+.2f}°\n\n{tr('Справка об аспекте (не текст Подводного)','Aspect reference (not Podvodny’s text)')}\n{brief}"
+
 def deg(l):return f'{int(l%30):02}° {int((l%1)*60):02}′ {C.SIGNS[int(l%360/30)]}\ufe0e'
 def planet(n):return P[n] if 0<=n<len(P) else str(n)
 def aspect(n):return A[n-1] if 1<=n<=len(A) else str(n)
@@ -69,14 +86,16 @@ class ChartEditor(QDialog):
 
 class Wheel(QWidget):
     selected=pyqtSignal(list)
+    aspect_selected=pyqtSignal(dict)
     def __init__(self,font):
-        super().__init__();self.setMinimumSize(360,360);self.data=None;self.second=None;self.rel=None;self.font=font;self.hits=[];self.setAccessibleName(tr('Натальная карта','Natal chart'))
+        super().__init__();self.setMinimumSize(360,360);self.data=None;self.second=None;self.rel=None;self.font=font;self.hits=[];self.aspect_hits=[];self.setAccessibleName(tr('Натальная карта','Natal chart'))
     def set_chart(self,d,other=None,rel=None):self.data=d;self.second=other;self.rel=rel;self.update()
     def paintEvent(self,event):
         q=QPainter(self);self.draw(q,QRectF(self.rect()),hits=True);q.end()
     def draw(self,q,rect,hits=False):
         q.save();q.setRenderHint(QPainter.RenderHint.Antialiasing);base=self.palette().base().color();fg=self.palette().text().color();q.fillRect(rect,base)
-        if hits:self.hits=[]
+        if hits:self.hits=[];self.aspect_hits=[]
+        pal=palette_for(self);COLORS=[pal[x] for x in OBJ_KEYS];AS_COL=[pal[x] for x in ASP_KEYS];E_COL=[pal[x] for x in E_KEYS]
         if not self.data:q.setPen(fg);q.drawText(rect,Qt.AlignmentFlag.AlignCenter,tr('Рассчитай карту','Calculate chart'));q.restore();return
         d=self.data;center=rect.center();r=min(rect.width(),rect.height())*.465;asc=d.get('ascendant') if d.get('ascendant') is not None else d['houseCusps'][0]
         def pt(l,f=1.):
@@ -97,7 +116,9 @@ class Wheel(QWidget):
         for label,l in [('AC',asc),('DC',asc+180),('MC',d.get('midheaven') if d.get('midheaven') is not None else d['houseCusps'][9]),('IC',(d.get('midheaven') if d.get('midheaven') is not None else d['houseCusps'][9])+180)]:glyph(pt(l,.805),label,fg,r*.042,False)
         aa={p['id']:p for p in d['positions']};bb={p['id']:p for p in (self.second or d)['positions']};aspects=self.rel if self.second else d['aspects']
         for x in aspects or []:
-            if x['first'] in aa and x['second'] in bb:line(pt(aa[x['first']]['longitude'],.37),pt(bb[x['second']]['longitude'],.30 if self.second else .37),AS_COL[x['kind']-1] if x['kind']<=5 else '#9c87d4',1.2)
+            if x['first'] in aa and x['second'] in bb:
+                start=pt(aa[x['first']]['longitude'],.37);end=pt(bb[x['second']]['longitude'],.30 if self.second else .37);line(start,end,AS_COL[x['kind']-1],1.2)
+                if hits:self.aspect_hits.append((start,end,x))
         for idx,snapshot in enumerate([d]+([self.second] if self.second else [])):
             placed=[];lane=.59 if not self.second or idx==0 else .44;size=max(12,r*.077)
             for p in sorted(snapshot['positions'],key=lambda x:x['longitude']):
@@ -107,7 +128,13 @@ class Wheel(QWidget):
         q.restore()
     def mousePressEvent(self,e):
         p=e.position(); candidates=[(math.hypot(p.x()-c.x(),p.y()-c.y()),keys) for c,r,keys in self.hits if math.hypot(p.x()-c.x(),p.y()-c.y())<=r]
-        if candidates:self.selected.emit(min(candidates,key=lambda x:x[0])[1])
+        if candidates:self.selected.emit(min(candidates,key=lambda x:x[0])[1]);return
+        hits=[]
+        for start,end,a in self.aspect_hits:
+            dx=end.x()-start.x();dy=end.y()-start.y();denom=dx*dx+dy*dy;t=max(0.,min(1.,((p.x()-start.x())*dx+(p.y()-start.y())*dy)/denom)) if denom else 0.
+            distance=math.hypot(p.x()-(start.x()+t*dx),p.y()-(start.y()+t*dy))
+            if distance<=7:hits.append((distance,a))
+        if hits:self.aspect_selected.emit(min(hits,key=lambda x:x[0])[1])
     def image(self):
         img=QImage(1600,1600,QImage.Format.Format_ARGB32_Premultiplied);q=QPainter(img);self.draw(q,QRectF(0,0,1600,1600));q.end();return img
 
@@ -126,7 +153,7 @@ class Main(QMainWindow):
             try:
                 saved=C.load_json(self.settingspath,65536);self.objects={x for x in saved['objects'] if type(x) is int and 1<=x<=21};self.aspects={x for x in saved['aspects'] if type(x) is int and 1<=x<=24}
             except Exception:pass
-        self.generation=0;self.worker=None;self.pool=QThreadPool(self);self.pool.setMaxThreadCount(1);self.data=None;self.rendered_input=None;self.comparison=None;self.graphic=None;self.events=[];self.direction=0;self.step='hour';self.timer=QTimer(self);self.timer.timeout.connect(self.play_tick);self.timer.setInterval(500)
+        self.generation=0;self.worker=None;self.pool=QThreadPool(self);self.pool.setMaxThreadCount(1);self.data=None;self.rendered_input=None;self.aspect_key=None;self.aspect_open=True;self.comparison=None;self.graphic=None;self.events=[];self.direction=0;self.step='hour';self.timer=QTimer(self);self.timer.timeout.connect(self.play_tick);self.timer.setInterval(500)
         self.font='DejaVu Sans';font_id=QFontDatabase.addApplicationFont(str(resources/'Fonts'/'AstraGlassAstrology.ttf'))
         if font_id>=0:self.font=QFontDatabase.applicationFontFamilies(font_id)[0]
         self.setWindowTitle('AstraGlass · Qt 6 / FreeBSD preview');self.resize(1450,900);self.setMinimumSize(840,600)
@@ -161,7 +188,7 @@ class Main(QMainWindow):
         if self.data is not None:self.info.setText(tr('Предыдущая карта · вычисление новых данных','Previous chart · calculating new data'))
         self.events=[];self.comparison=None;self.graphic=None
         if hasattr(self,'events_table'):
-            self.events_table.setRowCount(0);self.relation_wheel.set_chart(None);self.transit_wheel.set_chart(None);self.relation_table.setRowCount(0);self.transit_table.setRowCount(0);self.graphic_label.clear();self.report.clear()
+            self.events_table.setRowCount(0);self.relation_wheel.set_chart(None);self.transit_wheel.set_chart(None);self.relation_table.setRowCount(0);self.transit_table.setRowCount(0);self.relation_data=self.transit_data=None;self.relation_interp.clear();self.transit_interp.clear();self.graphic_label.clear();self.report.clear()
         self.launch(lambda cancel:self.engine.chart(v,o,a,cancel),lambda d:self.show_chart(d,v))
     def show_chart(self,d,v):
         if v!=self.current['input']:return
@@ -176,11 +203,17 @@ class Main(QMainWindow):
             if 1<=p['house']<=12:house[(p['house']-1)%3]+=1
         self.distribution.setText(tr('Огонь / Земля / Воздух / Вода','Fire / Earth / Air / Water')+'  '+ ' / '.join(map(str,count))+'\n'+tr('Кардин. / Фикс. / Мут.','Cardinal / Fixed / Mutable')+'  '+' / '.join(map(str,qualities))+'\n'+tr('Ян / Инь · Угл. / Послед. / Падающ.','Yang / Yin · Angular / Succedent / Cadent')+'  '+' / '.join(map(str,polar))+' · '+' / '.join(map(str,house)))
         self.unavailable.setText(tr('Недоступны: ','Unavailable: ')+', '.join(planet(x) for x in d['unavailableObjects']) if d['unavailableObjects'] else '')
+        self.color_aspects(self.summary_aspects,self.aspect_rows);self.color_aspects(self.aspect_table,self.aspect_rows)
+        if self.aspect_rows:
+            chosen=next((x for x in self.aspect_rows if (x['first'],x['second'],x['kind'])==self.aspect_key),self.aspect_rows[0])
+            if self.aspect_open:self.show_aspect(chosen)
+            else:self.interpret.hide();self.back_interp.hide()
+        else:self.interpret.clear();self.interpret.hide();self.back_interp.hide()
     def chart_page(self):
-        page=QWidget();layout=QHBoxLayout(page);split=QSplitter();self.wheel=Wheel(self.font);self.wheel.selected.connect(self.show_interpretation);split.addWidget(self.wheel)
+        page=QWidget();layout=QHBoxLayout(page);split=QSplitter();self.wheel=Wheel(self.font);self.wheel.selected.connect(self.show_interpretation);self.wheel.aspect_selected.connect(self.show_aspect);split.addWidget(self.wheel)
         panel=QWidget();p=QVBoxLayout(panel);self.info=QLabel();self.info.setWordWrap(True);p.addWidget(self.info);vs=QSplitter(Qt.Orientation.Vertical)
         upper=QWidget();u=QVBoxLayout(upper);self.cusps=table([tr('Дом','House'),tr('Куспид','Cusp')]);self.summary_planets=table([tr('Объект','Object'),tr('Положение','Position'),'R']);self.summary_planets.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch);self.summary_planets.horizontalHeader().setStretchLastSection(False);h=QSplitter();h.addWidget(self.cusps);h.addWidget(self.summary_planets);u.addWidget(h,1);self.distribution=QLabel();self.distribution.setWordWrap(True);self.unavailable=QLabel();self.unavailable.setWordWrap(True);u.addWidget(self.distribution);u.addWidget(self.unavailable);group=QGroupBox(tr('Данные карты','Chart summary'));group.setCheckable(True);group.setChecked(True);g=QVBoxLayout(group);g.addWidget(upper);group.toggled.connect(upper.setVisible);vs.addWidget(group)
-        lower=QWidget();l=QVBoxLayout(lower);self.summary_aspects=table([tr('Объект','Object'),tr('Аспект','Aspect'),tr('Объект','Object'),tr('Орбис','Orb')]);l.addWidget(QLabel(tr('Аспекты','Aspects')));l.addWidget(self.summary_aspects);self.interpret=QTextEdit();self.interpret.setReadOnly(True);self.interpret.setPlaceholderText(tr('Выбери объект, дом или аспект','Select an object, house or aspect'));self.back_interp=button(tr('К списку аспектов','Back to aspects'),lambda:(self.interpret.hide(),self.back_interp.hide()));l.addWidget(self.back_interp);l.addWidget(self.interpret);self.interpret.hide();self.back_interp.hide();vs.addWidget(lower);vs.setSizes([400,340]);p.addWidget(vs);split.addWidget(panel);split.setSizes([760,460]);split.setStretchFactor(0,1);panel.setMinimumWidth(300);self.cusps.cellClicked.connect(self.house_clicked);self.summary_planets.cellClicked.connect(self.planet_clicked);self.summary_aspects.cellClicked.connect(self.aspect_clicked);layout.addWidget(split);return page
+        lower=QWidget();l=QVBoxLayout(lower);self.summary_aspects=table([tr('Объект','Object'),tr('Аспект','Aspect'),tr('Объект','Object'),tr('Орбис','Orb')]);l.addWidget(QLabel(tr('Аспекты','Aspects')));l.addWidget(self.summary_aspects);self.interpret=QTextEdit();self.interpret.setReadOnly(True);self.interpret.setPlaceholderText(tr('Выбери объект, дом или аспект','Select an object, house or aspect'));self.back_interp=button(tr('К списку аспектов','Back to aspects'),self.hide_interpretation);l.addWidget(self.back_interp);l.addWidget(self.interpret);self.interpret.hide();self.back_interp.hide();vs.addWidget(lower);vs.setSizes([400,340]);p.addWidget(vs);split.addWidget(panel);split.setSizes([760,460]);split.setStretchFactor(0,1);panel.setMinimumWidth(300);self.cusps.cellClicked.connect(self.house_clicked);self.summary_planets.cellClicked.connect(self.planet_clicked);self.summary_aspects.cellClicked.connect(self.aspect_clicked);layout.addWidget(split);return page
     def planet_page(self):
         w=QWidget();l=QVBoxLayout(w);self.planets=table([tr('Объект','Object'),tr('Положение','Position'),tr('Широта','Latitude'),tr('Дом','House'),'R']);l.addWidget(self.planets);self.planets.cellClicked.connect(self.planet_clicked);return w
     def aspect_page(self):
@@ -192,25 +225,47 @@ class Main(QMainWindow):
         if self.data:self.show_interpretation([f"house-sign:{row+1}:{int(self.data['houseCusps'][row]%360/30)}",f'house:{row+1}'])
     def aspect_clicked(self,row,col=0):
         if not self.data or row>=len(self.data['aspects']):return
-        a=self.data['aspects'][row];angle=round(a['angle']);i,j=a['first'],a['second'];self.show_interpretation([f'aspect-pair:{angle}:{min(i,j)}:{max(i,j)}',f'aspect-planet:{angle}:{i}',f'aspect-planet:{angle}:{j}',f'aspect:{angle}']);self.nav.setCurrentRow(1)
-    def show_interpretation(self,keys):
-        self.interpret.show();self.back_interp.show();found=[];ids=set()
+        self.show_aspect(self.data['aspects'][row]);self.nav.setCurrentRow(1)
+    def color_aspects(self,t,rows):
+        pal=palette_for(t)
+        for i,a in enumerate(rows):
+            if t.item(i,1):t.item(i,1).setForeground(QColor(pal[ASP_KEYS[a['kind']-1]]))
+    def interpretation_text(self,keys):
+        found=[];ids=set()
         for key in keys:
             for x in self.corpus:
                 if key in x['bindings'] and x['id'] not in ids:found.append(x);ids.add(x['id'])
-        self.interpret.setPlainText('\n\n'.join(x['title']+'\n'+x['sourceTitle']+' · '+x['source']+'\n\n'+x['body'] for x in found) if found else tr('Нет авторской трактовки. Импортируй локальную библиотеку.','No authored interpretation. Import your local library.'))
+        return '\n\n'.join(x['title']+'\n'+x['sourceTitle']+' · '+x['source']+'\n\n'+x['body'] for x in found) if found else tr('Авторский раздел не подключён или отсутствует. Импортируй локальную библиотеку Подводного.','The authored section is not installed or is unavailable. Import your local Podvodny library.')
+    def hide_interpretation(self):
+        self.aspect_open=False;self.interpret.hide();self.back_interp.hide()
+    def show_interpretation(self,keys):
+        self.aspect_open=False;self.interpret.show();self.back_interp.show();self.interpret.setPlainText(self.interpretation_text(keys))
+    def show_aspect(self,a):
+        self.aspect_open=True;self.aspect_key=(a['first'],a['second'],a['kind']);self.interpret.show();self.back_interp.show();self.interpret.setPlainText(aspect_reference(a)+'\n\n'+self.interpretation_text(aspect_keys(a)))
+        if self.data:
+            for i,x in enumerate(self.data['aspects']):
+                if x==a:self.summary_aspects.selectRow(i);break
+    def compare_aspect(self,a,transit):
+        target=self.transit_interp if transit else self.relation_interp
+        target.setPlainText(aspect_reference(a)+'\n\n'+self.interpretation_text(aspect_keys(a)))
+    def compare_row(self,row,transit):
+        data=self.transit_data if transit else self.relation_data
+        if data and 0<=row<len(data['aspects']):self.compare_aspect(data['aspects'][row],transit)
     def relation_page(self,transit):
         w=QWidget();l=QVBoxLayout(w);tools=QHBoxLayout();tools.addWidget(button(tr('Вторая карта…','Second chart…'),lambda:self.edit_secondary()));tools.addWidget(button(tr('Рассчитать','Calculate'),lambda:self.compute_relationship(transit)))
         if transit:tools.addWidget(button(tr('События месяца','Monthly events'),self.monthly));tools.addWidget(button(tr('Экспорт ICS','Export ICS'),self.export_ics))
-        tools.addStretch();l.addLayout(tools);split=QSplitter();wheel=Wheel(self.font);split.addWidget(wheel);t=table([tr('Первая','Primary'),tr('Аспект','Aspect'),tr('Вторая','Secondary'),tr('Орбис','Orb')]);split.addWidget(t);split.setSizes([700,450]);l.addWidget(split)
+        tools.addStretch();l.addLayout(tools);split=QSplitter();wheel=Wheel(self.font);split.addWidget(wheel);t=table([tr('Первая','Primary'),tr('Аспект','Aspect'),tr('Вторая','Secondary'),tr('Орбис','Orb')]);right=QSplitter(Qt.Orientation.Vertical);right.addWidget(t);detail=QTextEdit();detail.setReadOnly(True);detail.setPlaceholderText(tr('Выбери аспект','Select an aspect'));right.addWidget(detail);right.setSizes([260,220]);split.addWidget(right);wheel.aspect_selected.connect(lambda a:self.compare_aspect(a,transit));t.cellClicked.connect(lambda row,col:self.compare_row(row,transit));split.setSizes([700,450]);l.addWidget(split)
         if transit:
-            self.transit_wheel,self.transit_table=wheel,t;self.events_table=table([tr('Приблизительное местное время','Approximate local time'),tr('Первая','Primary'),tr('Аспект','Aspect'),tr('Транзитная','Transit')]);l.addWidget(self.events_table);self.events_table.cellDoubleClicked.connect(self.choose_event)
-        else:self.relation_wheel,self.relation_table=wheel,t
+            self.transit_wheel,self.transit_table,self.transit_interp,self.transit_data=wheel,t,detail,None;self.events_table=table([tr('Приблизительное местное время','Approximate local time'),tr('Первая','Primary'),tr('Аспект','Aspect'),tr('Транзитная','Transit')]);l.addWidget(self.events_table);self.events_table.cellDoubleClicked.connect(self.choose_event)
+        else:self.relation_wheel,self.relation_table,self.relation_interp,self.relation_data=wheel,t,detail,None
         return w
     def compute_relationship(self,transit):
         v=dict(self.current['input']);w=dict(self.other['input']);o=set(self.objects);a=set(self.aspects)
         def show(d):
-            self.comparison=d;wheel,t=(self.transit_wheel,self.transit_table) if transit else (self.relation_wheel,self.relation_table);wheel.set_chart(d['primary'],d['secondary'],d['aspects']);fill(t,[[planet(x['first']),aspect(x['kind']),planet(x['second']),f"{x['orb']:+.2f}°"] for x in d['aspects']])
+            self.comparison=d;wheel,t=(self.transit_wheel,self.transit_table) if transit else (self.relation_wheel,self.relation_table);wheel.set_chart(d['primary'],d['secondary'],d['aspects']);fill(t,[[planet(x['first']),aspect(x['kind']),planet(x['second']),f"{x['orb']:+.2f}°"] for x in d['aspects']]);self.color_aspects(t,d['aspects'])
+            if transit:self.transit_data=d
+            else:self.relation_data=d
+            if d['aspects']:self.compare_aspect(d['aspects'][0],transit);t.selectRow(0)
         self.launch(lambda cancel:self.engine.comparison(v,w,transit,o,a,cancel),show)
     def monthly(self):
         v=dict(self.current['input']);w=dict(self.other['input']);o=set(self.objects);a=set(self.aspects)

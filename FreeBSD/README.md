@@ -17,3 +17,7 @@ On FreeBSD, install Bash and the native PyQt6 package for an available supported
 ## Intentional limitations of first Qt preview
 
 Not full macOS feature parity: custom calendar navigation uses the modern Gregorian datetime range, while manual chart calculation supports the engine's full year range. Monthly events use a fixed explicit UTC offset and are approximate (unlike the macOS nearest-minute refinement); no automatic DST adjustment within that monthly search. Individual chart files are compatible; direct catalog import/merge and backup restoration UI, historical tzdata updater, expert switches, comparison-specific export and exact macOS layout parity are pending. Qt theme and packaging follow FreeBSD, not Liquid Glass. No actual user chart or corpus is required for verification. A build on Linux is not proof of FreeBSD compatibility; the dedicated CI jobs must build, install and test inside native FreeBSD guests for each architecture.
+
+### Aspect inspector and colors
+
+The Qt native chart uses the actual Astrolog 8.0 default color assignments (`astrolog.as`, `data.cpp`, `xdata.cpp`), with its original alternative light-background palette. The first aspect is shown automatically; click a row or a line in the wheel for its exact angle, orb and concise clearly identified reference, including authored interpretation passages when a compatible local index is loaded. Native comparison charts have their own aspect detail pane. The app never fabricates author-specific passages.
