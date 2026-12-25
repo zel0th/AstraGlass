@@ -1,0 +1,78 @@
+name: AstraGlass FreeBSD Qt 6 preview
+on:
+  push:
+    branches: [codex/freebsd-qt6-preview]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: astraglass-freebsd-preview
+  cancel-in-progress: false
+jobs:
+  native:
+    if: github.repository == 'zel0th/AstraGlass' && github.ref == 'refs/heads/codex/freebsd-qt6-preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        arch: [x86_64, aarch64]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Native FreeBSD 15.1 ${{ matrix.arch }}
+        uses: vmactions/freebsd-vm@b84ab5559b5a1bb4b8ee2737d2506a16e1737636
+        with:
+          release: '15.1'
+          arch: ${{ matrix.arch }}
+          usesh: true
+          cpu: 2
+          mem: 4096
+          copyback: true
+          prepare: |
+            set -eu
+            pkg update -f
+            pkg install -y bash python3
+            # Select an available FreeBSD-native PyQt6 Python flavor, not a Linux wheel.
+            qtpkg=$(pkg rquery -g '%n' 'py*-qt6-pyqt' | sort -u | tail -n 1)
+            test -n "$qtpkg"
+            pkg install -y "$qtpkg"
+          run: |
+            set -eu
+            test "$(uname -s)" = FreeBSD
+            uname -a
+            py=''
+            for candidate in /usr/local/bin/python3.[0-9] /usr/local/bin/python3.[0-9][0-9]; do
+              if test -x "$candidate" && "$candidate" -c 'from PyQt6.QtCore import QT_VERSION_STR; assert QT_VERSION_STR.startswith("6.")'; then py="$candidate"; break; fi
+            done
+            test -n "$py"
+            export PYTHON="$py"
+            export QT_QPA_PLATFORM=offscreen
+            export XDG_CACHE_HOME=/tmp/astfb-cache
+            sh FreeBSD/build.sh
+            "$py" FreeBSD/test.py
+            "$py" Tests/TransitBridgeTests.py
+            ASTRAGLASS_LANGUAGE=ru "$py" FreeBSD/gui_test.py
+            ASTRAGLASS_LANGUAGE=en "$py" FreeBSD/gui_test.py
+            mkdir -p .build/freebsd-dist
+            package=$(find .build/freebsd-dist -maxdepth 1 -name '*.pkg' -print | head -n 1)
+            test -n "$package"
+            pkg add "$package"
+            file /usr/local/libexec/astraglass/astrolog
+            # Confirm we run the installed application, not the source checkout.
+            data=$(mktemp -d /tmp/astra-smoke.XXXXXX)
+            ASTRAGLASS_LANGUAGE=ru astraglass --data-dir "$data" --smoke --dark --screenshot "$PWD/.build/freebsd-dist/preview-ru.png"
+            ASTRAGLASS_LANGUAGE=en astraglass --data-dir "$data" --smoke --screenshot "$PWD/.build/freebsd-dist/preview-en.png"
+            pkg info astraglass
+            (cd .build/freebsd-dist && sha256 *.pkg > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: AstraGlass-FreeBSD-15.1-${{ matrix.arch }}-Qt6-preview
+          path: |
+            .build/freebsd-dist/*.pkg
+            .build/freebsd-dist/*.png
+            .build/freebsd-dist/SHA256SUMS.txt
+          if-no-files-found: error
+          include-hidden-files: true
