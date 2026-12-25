@@ -394,10 +394,16 @@ class Main(QMainWindow):
         if not self.data or self.rendered_input!=self.current['input']:return
         name,_=QFileDialog.getSaveFileName(self,tr('Экспорт PDF','Export PDF'),'chart.pdf','PDF (*.pdf)')
         if not name:return
-        writer=QPdfWriter(name);writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4));writer.setResolution(150);writer.setTitle(self.current['title']);p=QPainter(writer);r=QRectF(p.viewport());head=QRectF(r.x(),r.y(),r.width(),100);p.setPen(QColor('black'));p.setFont(QFont('DejaVu Sans',12));p.drawText(head,Qt.AlignmentFlag.AlignCenter|Qt.TextFlag.TextWordWrap,self.current['title']+' · '+localtime(self.current['input']));rect=QRectF(r.x(),r.y()+110,r.width(),r.width());self.wheel.draw(p,rect);writer.newPage();p.setPen(QColor('black'));p.setFont(QFont('DejaVu Sans',11));r=QRectF(p.viewport());y=35
+        try:self.write_pdf(name)
+        except Exception as e:QMessageBox.warning(self,'AstraGlass',str(e))
+    def write_pdf(self,name):
+        if not self.data or self.rendered_input!=self.current['input']:raise C.PortError('No current chart')
+        family=QApplication.font().family();writer=QPdfWriter(str(name));writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4));writer.setResolution(150);writer.setTitle(self.current['title']);p=QPainter(writer)
+        if not p.isActive():raise C.PortError('Cannot write PDF')
+        r=QRectF(p.viewport());head=QRectF(r.x(),r.y(),r.width(),100);p.setPen(QColor('black'));p.setFont(QFont(family,12));p.drawText(head,Qt.AlignmentFlag.AlignCenter|Qt.TextFlag.TextWordWrap,self.current['title']+' · '+localtime(self.current['input']));rect=QRectF(r.x(),r.y()+110,r.width(),r.width());self.wheel.draw(p,rect);writer.newPage();p.setPen(QColor('black'));p.setFont(QFont(family,11));r=QRectF(p.viewport());y=35
         for title,rows in [(tr('Положения объектов','Object positions'),self.planet_data),(tr('Куспиды домов','House cusps'),self.houses_data),(tr('Аспекты','Aspects'),[[planet(a['first']),aspect(a['kind']),planet(a['second']),f"{a['orb']:+.2f}°"] for a in self.aspect_rows])]:
             if y+90>r.height():writer.newPage();y=35
-            p.setFont(QFont('DejaVu Sans',13, QFont.Weight.Bold));p.drawText(QRectF(25,y,r.width()-50,40),Qt.AlignmentFlag.AlignLeft,title);y+=43;p.setFont(QFont('DejaVu Sans',9))
+            p.setFont(QFont(family,13, QFont.Weight.Bold));p.drawText(QRectF(25,y,r.width()-50,40),Qt.AlignmentFlag.AlignLeft,title);y+=43;p.setFont(QFont(family,9))
             for row in rows:
                 if y+32>r.height():writer.newPage();y=35
                 p.drawText(QRectF(25,y,r.width()-50,32),Qt.AlignmentFlag.AlignLeft,'    '.join(map(str,row)));y+=32
@@ -422,7 +428,8 @@ class Main(QMainWindow):
     def closeEvent(self,event):self.pause();self.stop_task();self.pool.waitForDone(3000);event.accept()
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--resources',type=Path);ap.add_argument('--engine',type=Path);ap.add_argument('--data-dir',type=Path);ap.add_argument('--smoke',action='store_true');ap.add_argument('--dark',action='store_true');ap.add_argument('--screenshot',type=Path);opts=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('--resources',type=Path);ap.add_argument('--engine',type=Path);ap.add_argument('--data-dir',type=Path);ap.add_argument('--smoke',action='store_true');ap.add_argument('--dark',action='store_true');ap.add_argument('--screenshot',type=Path);ap.add_argument('--smoke-pdf',type=Path);opts=ap.parse_args()
+    if opts.smoke_pdf and not opts.smoke:ap.error('--smoke-pdf requires --smoke')
     local=Path(__file__).resolve().parents[2];resources=opts.resources or Path('/usr/local/share/astraglass');engine=opts.engine or Path('/usr/local/libexec/astraglass/astrolog');data=opts.data_dir or Path(os.environ.get('XDG_DATA_HOME',Path.home()/'.local/share'))/'astraglass';app=QApplication(sys.argv[:1]);app.setApplicationName('AstraGlass');app.setStyle('Fusion');register_ui_font(resources);
     if opts.dark:
         from PyQt6.QtGui import QPalette
@@ -436,6 +443,7 @@ def main():
         def check():
             if w.data and not w.worker:
                 if opts.screenshot:w.grab().save(str(opts.screenshot))
+                if opts.smoke_pdf:w.write_pdf(opts.smoke_pdf)
                 raw=QRawFont.fromFont(w.nav.font())
                 assert raw.isValid() and all(raw.supportsCharacter(ord(c)) for c in 'АЯаяЁёAa'), 'Missing visible Cyrillic UI glyphs'
                 print('Bundled interface font:',raw.familyName(),'Cyrillic verified')
