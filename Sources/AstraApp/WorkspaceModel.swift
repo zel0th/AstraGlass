@@ -159,6 +159,15 @@ final class WorkspaceModel: ObservableObject {
             aspects: snapshot.aspects.filter { preferences.enabledAspects.contains($0.kind) && preferences.enabledObjects.contains($0.first) && preferences.enabledObjects.contains($0.second) },
             unavailableObjects: snapshot.unavailableObjects.filter { preferences.enabledObjects.contains($0) }, rawReport: snapshot.rawReport, ascendant: snapshot.ascendant, midheaven: snapshot.midheaven)
     }
+    var isNativeChartSection: Bool { (section ?? .chart) == .chart }
+
+    /// The graphic/export and comparison workspaces are independent. Never
+    /// show a natal data block there or while a new primary calculation loads.
+    var chartInspectorSummary: ChartInspectorSummaryData? {
+        guard isNativeChartSection, let displaySnapshot else { return nil }
+        return ChartInspectorSummaryData(input: input, place: place, snapshot: displaySnapshot)
+    }
+
     var unavailableObjectNames: [String] { displaySnapshot?.unavailableObjects.map { AstroStyle.name($0) } ?? [] }
     var selectedPosition: PlanetPosition? { snapshot?.positions.first { $0.id == selectedPlanet } }
     var mainPlanets: [PlanetPosition] { snapshot?.positions.filter { (1...10).contains($0.id) } ?? [] }

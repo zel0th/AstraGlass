@@ -50,12 +50,31 @@ struct AspectTableView: View {
 struct InterpretationInspector: View {
     @ObservedObject var model: WorkspaceModel
     @StoredState private var returnID: ChartAspect.ID?
+    @StoredState private var summaryExpanded = true
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if model.showsAspectList {
-                InspectorAspectList(model: model, returnID: $returnID)
-            } else {
+        GeometryReader { viewport in
+            VStack(alignment: .leading, spacing: 0) {
+                if let data = model.chartInspectorSummary {
+                    ChartInspectorSummaryView(model: model, data: data, availableHeight: viewport.size.height,
+                                              expanded: $summaryExpanded)
+                    Divider()
+                }
+                lowerPane
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+            .frame(width: viewport.size.width, height: viewport.size.height, alignment: .topLeading)
+        }
+        .background(Color(nsColor: .textBackgroundColor).opacity(0.35))
+    }
+
+    private var compact: Bool { model.isNativeChartSection }
+
+    @ViewBuilder private var lowerPane: some View {
+        if model.showsAspectList {
+            InspectorAspectList(model: model, returnID: $returnID, compact: compact)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
                 if model.hasAspectBrowser {
                     Button {
                         returnID = model.inspectedAspect?.id
@@ -63,20 +82,19 @@ struct InterpretationInspector: View {
                     } label: {
                         Label(L10n.text("К списку аспектов", "Back to aspects"), systemImage: "chevron.backward")
                     }
-                    .padding(.horizontal, 23).padding(.top, 18)
+                    .padding(.horizontal, compact ? 12 : 23).padding(.top, compact ? 8 : 18)
                 }
                 InterpretationDetail(model: model)
                     .id(model.inspectedAspect?.id)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(nsColor: .textBackgroundColor).opacity(0.35))
     }
 }
 
 private struct InspectorAspectList: View {
     @ObservedObject var model: WorkspaceModel
     @Binding var returnID: ChartAspect.ID?
+    let compact: Bool
 
     var body: some View {
         let aspects = model.inspectorAspects
@@ -87,7 +105,7 @@ private struct InspectorAspectList: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(comparison ? L10n.text("Межкартные аспекты", "Cross-chart aspects") : L10n.text("Аспекты карты"))
-                        .font(.system(size: 23, weight: .medium, design: .serif))
+                        .font(.system(size: compact ? 16 : 23, weight: .medium, design: compact ? .default : .serif))
                     Spacer(minLength: 6)
                     if ready {
                         Text(aspects.count, format: .number)
@@ -101,11 +119,13 @@ private struct InspectorAspectList: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if !aspects.isEmpty {
-                    Text(L10n.text("Сначала самые точные. Выберите аспект, чтобы прочитать трактовку.",
-                                   "Closest aspects first. Select one to read its interpretation."))
-                        .font(.subheadline).foregroundStyle(.secondary)
+                    Text(compact
+                         ? L10n.text("По точности · нажмите для трактовки", "By accuracy · select for interpretation")
+                         : L10n.text("Сначала самые точные. Выберите аспект, чтобы прочитать трактовку.",
+                                     "Closest aspects first. Select one to read its interpretation."))
+                        .font(compact ? .caption2 : .subheadline).foregroundStyle(.secondary)
                 }
-            }.padding(.horizontal, 22).padding(.vertical, 18)
+            }.padding(.horizontal, compact ? 12 : 22).padding(.vertical, compact ? 7 : 18)
             Divider()
             if loading {
                 ProgressView(L10n.text("Расчёт")).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -123,11 +143,11 @@ private struct InspectorAspectList: View {
                     ScrollView {
                         LazyVStack(spacing: 0) {
                             ForEach(aspects) { aspect in
-                                InspectorAspectRow(aspect: aspect, comparison: comparison) {
+                                InspectorAspectRow(aspect: aspect, comparison: comparison, compact: compact) {
                                     model.openInspectorAspect(aspect)
                                 }
                             }
-                        }.padding(.horizontal, 12).padding(.vertical, 6)
+                        }.padding(.horizontal, compact ? 6 : 12).padding(.vertical, compact ? 2 : 6)
                     }
                     .onAppear {
                         if let id = returnID {
@@ -141,7 +161,7 @@ private struct InspectorAspectList: View {
                     Button { model.importLibrary(showLibrary: false) } label: {
                         Label(L10n.text("Подключить тексты…", "Connect texts…"), systemImage: "text.book.closed")
                     }
-                    .padding(.horizontal, 22).padding(.vertical, 14)
+                    .padding(.horizontal, compact ? 12 : 22).padding(.vertical, compact ? 6 : 14)
                 }
             }
         }
@@ -151,6 +171,7 @@ private struct InspectorAspectList: View {
 private struct InspectorAspectRow: View {
     let aspect: ChartAspect
     let comparison: Bool
+    let compact: Bool
     let open: () -> Void
     @StoredState private var hovered = false
 
@@ -162,23 +183,25 @@ private struct InspectorAspectRow: View {
     private var symbol: some View {
         let color = AstroStyle.aspectColor(aspect.angle)
         return Text(AstroStyle.aspectGlyph(aspect.angle))
-            .font(AstroStyle.symbolFont(size: 23)).foregroundStyle(color)
-            .frame(width: 36, height: 36)
+            .font(AstroStyle.symbolFont(size: compact ? 16 : 23)).foregroundStyle(color)
+            .frame(width: compact ? 24 : 36, height: compact ? 24 : 36)
             .background(color.opacity(0.10), in: Circle())
     }
 
     private var row: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: compact ? 7 : 12) {
             symbol
-            VStack(alignment: .leading, spacing: 3) {
-                Text("\(first) — \(second)").font(.headline)
-                Text(name).font(.subheadline).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: compact ? 1 : 3) {
+                Text("\(first) — \(second)").font(compact ? .callout.weight(.medium) : .headline)
+                    .lineLimit(compact ? 1 : nil)
+                Text(name).font(compact ? .caption2 : .subheadline).foregroundStyle(.secondary)
             }.multilineTextAlignment(.leading)
             Spacer(minLength: 2)
-            Text(orb).font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+            Text(compact ? String(format: "%.2f°", abs(aspect.orb)) : orb)
+                .font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
             Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
         }
-        .padding(.horizontal, 10).padding(.vertical, 9)
+        .padding(.horizontal, compact ? 6 : 10).padding(.vertical, compact ? 4 : 9)
         .background(hovered ? AstroStyle.accent.opacity(0.09) : Color.clear, in: RoundedRectangle(cornerRadius: 9))
         .contentShape(Rectangle())
     }
@@ -187,6 +210,7 @@ private struct InspectorAspectRow: View {
         Button(action: open) { row }
             .buttonStyle(.plain)
             .onHover { hovered = $0 }
+            .help("\(first) · \(name) · \(second) · \(orb)")
             .accessibilityLabel("\(first) · \(name) · \(second) · \(orb)")
             .accessibilityHint(L10n.text("Открыть трактовку аспекта", "Open the aspect interpretation"))
     }

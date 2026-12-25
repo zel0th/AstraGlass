@@ -116,7 +116,7 @@ struct WorkspaceView: View {
             .background(Color(nsColor: .windowBackgroundColor))
             .inspector(isPresented: $model.showInspector) {
                 InterpretationInspector(model: model)
-                    .inspectorColumnWidth(min: 360, ideal: 800, max: 1200)
+                    .inspectorColumnWidth(min: 360, ideal: model.isNativeChartSection ? 460 : 800, max: 1200)
             }
             .navigationTitle(model.title)
             .navigationSubtitle(model.place + " · " + model.dateSummary)

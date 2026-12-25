@@ -1,6 +1,6 @@
 # AstraGlass — continuation checkpoint
 
-Updated 24 December 2026 (Moscow) · **library/playback CI preview 0.3.12 (build 16); not released**
+Updated 25 December 2026 (Moscow) · **chart inspector CI preview 0.3.13 (build 17); not released**
 
 ## Repository and authorization
 - Continue this repository, not the old AstrologMac project.
@@ -16,7 +16,13 @@ Updated 24 December 2026 (Moscow) · **library/playback CI preview 0.3.12 (build
 - Atomic versioned JSON chart database with backup, autosave, reopen/edit/second-chart/delete and whole-database merge import/export.
 - Local Podvodny corpus: 823 sections / 4 documents. Russian-only lookup/search/PDF; absent custom corpus hidden.
 - Txt3 remains retired: hidden from settings, excluded by build whitelist and package validators; original kept only in PrivateCorpus.
-- Responsive ChartDashboardLayout, proportional glyph scaling, bottom summary strip; inspector default 800, resizable 360–1200.
+- Responsive ChartDashboardLayout, proportional glyph scaling, bottom summary strip; native chart inspector ideal 460, other sections 800, resizable 360–1200.
+
+## Compact chart inspector milestone (0.3.13, not released)
+- Baseline is the green native CI preview 0.3.12, commit 295f03852018a66fa10cace4ca5223c5f1716461; stable main/release unchanged.
+- Native natal chart inspector only: current filtered snapshot and matching input metadata, selectable cusps and objects, longitude/latitude/motion, visible-object element/modality/polarity/house-quality totals. Includes enabled calculated points, excludes invalid/hidden/unavailable positions; not a claim of identical Astrolog legacy counts.
+- Summary and groups can collapse; compact rows; scrollable upper content is bounded to 52% of available height (44% when reading details) including header, for normal window sizes. Other sections retain their aspect grids and interpretation views with no natal fallback.
+- Added real-engine and synthetic data/classification, selection, stale input, section isolation and height-budget tests in WorkspaceTests. Local Linux Astrolog build, TransitBridgeTests 5/5, engine preferences/graphics 7/7, localization (302 keys) and Swift tree-sitter parse (no new errors) passed; these do not establish native UI layout. Verify at 360/460/800 pt and min-height/maximized windows, both languages, enabled minor bodies, and absent interpretations on native macOS. Isolated preview branch codex/chart-inspector-0.3.13, artifact astraglass-preview-0.3.13. No native 0.3.13 CI yet.
 
 ## Staged time navigation and transit search (not released)
 - Time menu: +/- and a persisted one-minute/hour/civil-day/calendar-month step. The natal sections change the primary chart; synastry/transits change only the working second chart. Bare keys and keypad keys are scoped to the active chart window; editing fields/sheets are excluded.
@@ -24,7 +30,7 @@ Updated 24 December 2026 (Moscow) · **library/playback CI preview 0.3.12 (build
 - Transits: day slider, step controls and opt-in monthly event search. Typed candidates come from Astrolog's own transit search (2880 segments); a chosen event is re-evaluated with the actual ephemeris and refined to the best supported minute. IANA conversion uses the existing history policy; candidate search is Gregorian from 1583.
 - Cancelled/stale tasks cannot publish; no repeated search while idle; explicit playback described below. Successful jump selects the matching directed aspect.
 - Cloud Linux: compiled Astrolog, passed TransitBridgeTests.py 5/5, engine preferences/graphics 7/7, localization 302 keys; Jan 6 2000 synthetic conjunction candidate 07:23:57 UTC refined to 07:24 (orb 0.0003289°), adjacent minutes further away. Default 143-event search took ~0.67 s (single synthetic test, not a GUI benchmark).
-- macOS SwiftUI build and keyboard/slider/focus behavior are NOT yet verified; added native workspace tests for DST, navigation, month boundaries, actual event jump and stale cancellation. Run `.github/workflows/public-macos-release.yml` on the isolated preview branch (not main; push or manual dispatch; publish job is main-only) after prior CI completes. Test manually on a separate instance: +/− and keypad, text fields, repeated steps, persistence, DST fold and monthly jump. The preview build metadata is 0.3.12/16; stable release links and publishing guard remain at 0.3.11.
+- The 0.3.12 macOS SwiftUI CI build passed; manual keyboard/slider/focus behavior remains unverified; added native workspace tests for DST, navigation, month boundaries, actual event jump and stale cancellation. Run `.github/workflows/public-macos-release.yml` on the isolated preview branch (not main; push or manual dispatch; publish job is main-only) after prior CI completes. Test manually on a separate instance: +/− and keypad, text fields, repeated steps, persistence, DST fold and monthly jump. The earlier preview was 0.3.12/16; stable release links and publishing guard remain at 0.3.11.
 
 ## 0.3.11
 - New and reopened charts show the right-hand aspect list. Rows follow the active wheel, ordered by absolute orb. Synastry and transits use their directed comparison grids.
@@ -36,7 +42,7 @@ Updated 24 December 2026 (Moscow) · **library/playback CI preview 0.3.12 (build
 - Recovery is explicit with a confirmation dialog, validates the prior backup, preserves any current bytes under a separate unique file (even corrupt JSON) and never overwrites the backup. No automatic restore.
 - Transit calendar exports the current month's **approximate** Astrolog candidates as private UTC VEVENTs (.ics, UTF-8/CRLF, octet folding, text escaped); no calendar access, reminders, account or event insertion. For nearest-minute verification select a row in AstraGlass. The comparison PDF's biwheel, two sets of positions and directed aspect orbs are read from the same real comparison snapshot; no author texts are included in this new report.
 - Help → Check for updates on GitHub opens the official release page only, no automatic network check or downloads. Keyboard scope, stored playback settings, local recovery and one-frame-in-flight design improve consistency and memory bounds. No new GUI CPU/RSS measurement; do not claim a performance improvement without native profiling.
-- Linux: Astrolog build; TransitBridgeTests 5/5, engine preferences/graphics 7/7, localization 302 keys; changed Swift files parse (syntax-only). Native workspace/database/PDF tests added for DST fold playback/cancellation, saved-chart comparison, backward compatibility, corrupt-file recovery, UTC ICS/escaping/folding and directed comparison PDF. Native compilation, GUI playback/frame pacing and PDF rendering remain pending; do not publish stable release until verified. Workflow runs these tests on pushes exclusively to the named preview branch (or manual dispatch), with artifact astraglass-preview-0.3.12 and version 0.3.12 build 16. The existing stable publishing job requires main and 0.3.11; do not merge this preview or change the publishing guard until review.
+- Linux: Astrolog build; TransitBridgeTests 5/5, engine preferences/graphics 7/7, localization 302 keys; changed Swift files parse (syntax-only). Native workspace/database/PDF tests added for DST fold playback/cancellation, saved-chart comparison, backward compatibility, corrupt-file recovery, UTC ICS/escaping/folding and directed comparison PDF. Native CI 0.3.12 compilation and PDF checks passed; GUI playback/frame pacing still needs manual verification; do not publish stable release until reviewed. Workflow runs these tests on pushes exclusively to the named preview branch (or manual dispatch), with artifact astraglass-preview-0.3.12 and version 0.3.12 build 16. The existing stable publishing job requires main and 0.3.11; do not merge this preview or change the publishing guard until review.
 
 ## Previous milestones
 - 0.3.10–0.3.4: native wheel ruler symbols, true axes, selectable houses and aspects, comparison grids, explicit UTC offsets, ephemeris data and local interpretation preservation. Prior inspection details are available in git history and release notes.

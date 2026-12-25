@@ -33,11 +33,16 @@ struct WorkspaceTests {
         model.calculate()
         try await waitUntilFinished { model.isCalculating }
         let start = model.input
+        let startJD = model.snapshot?.julianDay
+        try require(model.chartInspectorSummary?.input == start && model.chartInspectorSummary?.julianDay == startJD
+                    && startJD != nil, "Initial inspector metadata must match its frame")
         model.startTimeAnimation(direction: 1)
         try require(model.isAnimatingTime && model.snapshot != nil, "Playback keeps the prior real frame visible")
         let deadline = Date().addingTimeInterval(8)
         while model.input == start && Date() < deadline {
             try require(model.snapshot != nil, "Playback must not clear the visible frame")
+            try require(model.chartInspectorSummary?.input == start && model.chartInspectorSummary?.julianDay == startJD,
+                        "In-flight playback must keep prior inspector coordinates with their prior date")
             try await Task.sleep(for: .milliseconds(20))
         }
         model.pauseTimeAnimation()
@@ -46,6 +51,8 @@ struct WorkspaceTests {
         try require(paused == expected && paused.utcOffset == -5 && paused.hour == 1, "Playback visits repeated DST occurrence")
         let real = try await engine.calculate(paused, preferences: model.preferences)
         try require(model.snapshot?.julianDay == real.julianDay, "Visible frame matches displayed civil time")
+        try require(model.chartInspectorSummary?.input == paused && model.chartInspectorSummary?.julianDay == real.julianDay,
+                    "Inspector date and positions must switch together with a completed animation frame")
         try await Task.sleep(for: .milliseconds(500))
         try require(model.input == paused && !model.isAnimatingTime, "Pause prevents late publication")
         model.startTimeAnimation(direction: -1)
@@ -326,6 +333,83 @@ struct WorkspaceTests {
         try await waitUntilFinished { model.isCalculating }
     }
 
+    static func checkChartInspectorSummary(engine: AstrologEngine, folder: URL) async throws {
+        // Independent expected categories, including a bad coordinate and a
+        // missing cusp. House numbers must not be relabelled after filtering.
+        let positions = [
+            PlanetPosition(id: 1, longitude: 0, latitude: 0, speed: 1, house: 1),
+            PlanetPosition(id: 2, longitude: 30, latitude: 0, speed: 1, house: 2),
+            PlanetPosition(id: 3, longitude: 60, latitude: 0, speed: -1, house: 3),
+            PlanetPosition(id: 4, longitude: 90, latitude: 0, speed: 1, house: 4),
+            PlanetPosition(id: 5, longitude: 270, latitude: 0, speed: 1, house: 7),
+            PlanetPosition(id: 6, longitude: .nan, latitude: 0, speed: 1, house: 8)
+        ]
+        let fixture = ChartSnapshot(engine: "Synthetic fixture", julianDay: 2451545,
+                                    positions: positions, houseCusps: [0, .nan, 60],
+                                    aspects: [], unavailableObjects: [6], rawReport: nil)
+        let input = ChartInput()
+        let summary = ChartInspectorSummaryData(input: input, place: "Test", snapshot: fixture)
+        try require(summary.positions.map(\.id) == [1, 2, 3, 4, 5]
+                    && summary.cusps.map(\.id) == [1, 3],
+                    "Invalid coordinates must not produce positions or renumber cusps")
+        try require(summary.elements == [1, 2, 1, 1] && summary.modalities == [3, 1, 1]
+                    && summary.polarities == [2, 3] && summary.houseQualities == [3, 1, 1],
+                    "Visible-object tally must follow zodiac and house classifications")
+        let heights: [CGFloat] = [300, 600, 900, 1200]
+        for height in heights {
+            for detail in [false, true] {
+                let header: CGFloat = 35
+                let content = ChartInspectorSummaryData.contentHeight(availableHeight: height, measuredHeight: 1000,
+                                                                        headerHeight: header, showingDetail: detail)
+                try require(content >= 0 && content + header <= height * (detail ? 0.44 : 0.52),
+                            "Upper summary cannot displace the lower pane")
+                let short = ChartInspectorSummaryData.contentHeight(availableHeight: height, measuredHeight: 40,
+                                                                      headerHeight: header, showingDetail: detail)
+                try require(short == 40, "Collapsed groups must give unused space back to the lower pane")
+            }
+        }
+
+        let model = WorkspaceModel(engine: engine, databaseURL: folder.appendingPathComponent("summary.json"))
+        model.preferences = ChartPreferences(enabledObjects: [1, 2], enabledAspects: Set(1...5))
+        model.calculate()
+        try await waitUntilFinished { model.isCalculating }
+        guard let actual = model.chartInspectorSummary, let visible = model.displaySnapshot else {
+            throw WorkspaceTestFailure(description: "Natal summary must be backed by engine output")
+        }
+        try require(actual.input == model.input && actual.place == model.place
+                    && actual.julianDay == visible.julianDay
+                    && actual.positions == visible.positions && actual.cusps.count == visible.houseCusps.count
+                    && Set(actual.positions.map(\.id)) == [1, 2],
+                    "Summary must use the current real filtered chart and matching metadata")
+        try require(actual.elements.reduce(0, +) == 2 && actual.modalities.reduce(0, +) == 2
+                    && actual.polarities.reduce(0, +) == 2,
+                    "Hidden principal planets must not be counted in the summary")
+        model.selectHouse(3)
+        try require(model.selectedHouse == 3 && !model.showsAspectList && model.chartInspectorSummary != nil,
+                    "Cusp row uses the same interpretation navigation as the wheel")
+        model.returnToAspectList()
+        model.selectPlanet(1)
+        try require(model.selectedPosition?.id == 1 && !model.showsAspectList && model.chartInspectorSummary != nil,
+                    "Object row opens the same interpretation without losing summary data")
+        model.returnToAspectList()
+        try require(model.showsAspectList, "Back must restore aspects beneath the data")
+        let otherSections: [AppSection] = [.relationships, .transits, .graphics, .reports, .library, .planets, .aspects, .savedCharts]
+        for section in otherSections {
+            model.section = section
+            try require(model.chartInspectorSummary == nil, "Do not attach an unrelated natal summary to other workspaces")
+        }
+        model.section = .chart
+        model.input.year += 1
+        try require(model.chartInspectorSummary == nil, "New input must not display an old summary and a new date")
+        model.calculate()
+        try await waitUntilFinished { model.isCalculating }
+        try require(model.chartInspectorSummary?.input == model.input
+                    && model.chartInspectorSummary?.julianDay != actual.julianDay,
+                    "Recalculation publishes corresponding new metadata and coordinates")
+        model.preferences = .defaults
+        try await waitUntilFinished { model.isCalculating }
+    }
+
     static func main() async {
         do {
             let root = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? FileManager.default.currentDirectoryPath)
@@ -354,6 +438,8 @@ struct WorkspaceTests {
 
             try await checkAspectInspector(engine: engine, folder: dbFolder)
             checks.append("Aspect inspector: new and reopened charts, library lookup, back navigation, comparisons and filters")
+            try await checkChartInspectorSummary(engine: engine, folder: dbFolder)
+            checks.append("Compact chart inspector: real filtered data, tally, bounded panes, selection and stale-data rejection")
 
             let model = WorkspaceModel(engine: engine, databaseURL: dbFolder.appendingPathComponent("workspace.json"))
             model.errorMessage = nil // Bundled books are optional in this headless harness.
