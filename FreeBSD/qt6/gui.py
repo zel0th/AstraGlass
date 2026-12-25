@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse, datetime as dt, json, math, os, sys, threading, uuid
 from pathlib import Path
 from PyQt6.QtCore import Qt, QPointF, QRectF, QTimer, QObject, QRunnable, QThreadPool, pyqtSignal, QLocale
-from PyQt6.QtGui import QColor, QFont, QFontDatabase, QPainter, QPen, QBrush, QImage, QPixmap, QAction, QKeySequence, QPdfWriter, QPageSize
+from PyQt6.QtGui import QColor, QFont, QFontDatabase, QPainter, QPen, QBrush, QImage, QPixmap, QAction, QKeySequence, QPdfWriter, QPageSize, QRawFont
 from PyQt6.QtWidgets import *
 import core as C
 
@@ -21,6 +21,17 @@ E_KEYS=['Red','Yel','Gre','Blu'];OBJ_KEYS=['Yel','Red','Blu','Gre','Gre','Red','
 ASP_KEYS=['Yel','Blu','Red','Gre','Cya','Mag','Mag','Mai','Mai','DkC','DkC','DkC','Mar','Pur','Pur','Mar','Mar','Pur','DkC']+['DkG']*5
 RULER=[5,4,3,2,1,3,4,10,6,7,8,9]
 def palette_for(widget):return ASTRO_DARK if widget.palette().base().color().lightness()<128 else ASTRO_LIGHT
+
+def register_ui_font(resources):
+    # FreeBSD minimal desktops can have no system font with Cyrillic glyphs.
+    # Our redistributable bundled DejaVu Sans covers both interface languages.
+    app=QApplication.instance();font_id=QFontDatabase.addApplicationFont(str(resources/'Fonts'/'DejaVuSans.ttf'))
+    if font_id<0:raise C.PortError('Bundled interface font is missing or invalid')
+    family=QFontDatabase.applicationFontFamilies(font_id)[0];font=QFont(family,10)
+    app.setFont(font);raw=QRawFont.fromFont(font)
+    if not raw.isValid() or not all(raw.supportsCharacter(ord(c)) for c in 'АЯаяЁёAa'):
+        raise C.PortError('Bundled interface font lacks required Cyrillic glyphs')
+    return family
 
 def aspect_keys(a):
     angle=round(a['angle']);i,j=a['first'],a['second']
@@ -412,7 +423,7 @@ class Main(QMainWindow):
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--resources',type=Path);ap.add_argument('--engine',type=Path);ap.add_argument('--data-dir',type=Path);ap.add_argument('--smoke',action='store_true');ap.add_argument('--dark',action='store_true');ap.add_argument('--screenshot',type=Path);opts=ap.parse_args()
-    local=Path(__file__).resolve().parents[2];resources=opts.resources or Path('/usr/local/share/astraglass');engine=opts.engine or Path('/usr/local/libexec/astraglass/astrolog');data=opts.data_dir or Path(os.environ.get('XDG_DATA_HOME',Path.home()/'.local/share'))/'astraglass';app=QApplication(sys.argv[:1]);app.setApplicationName('AstraGlass');app.setStyle('Fusion');
+    local=Path(__file__).resolve().parents[2];resources=opts.resources or Path('/usr/local/share/astraglass');engine=opts.engine or Path('/usr/local/libexec/astraglass/astrolog');data=opts.data_dir or Path(os.environ.get('XDG_DATA_HOME',Path.home()/'.local/share'))/'astraglass';app=QApplication(sys.argv[:1]);app.setApplicationName('AstraGlass');app.setStyle('Fusion');register_ui_font(resources);
     if opts.dark:
         from PyQt6.QtGui import QPalette
         pal=app.palette()
@@ -425,6 +436,9 @@ def main():
         def check():
             if w.data and not w.worker:
                 if opts.screenshot:w.grab().save(str(opts.screenshot))
+                raw=QRawFont.fromFont(w.nav.font())
+                assert raw.isValid() and all(raw.supportsCharacter(ord(c)) for c in 'АЯаяЁёAa'), 'Missing visible Cyrillic UI glyphs'
+                print('Bundled interface font:',raw.familyName(),'Cyrillic verified')
                 assert len(w.data['houseCusps'])==12 and len(w.data['positions'])>=10
                 print('Qt 6 native chart window rendered');w.close();app.exit(0)
             elif (dt.datetime.now()-start).total_seconds()>30:print('GUI smoke timeout:',w.statusBar().currentMessage(),file=sys.stderr);w.close();app.exit(2)

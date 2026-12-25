@@ -2,7 +2,7 @@
 import json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-VERSION='0.3.13.qt1'
+VERSION='0.3.13.qt2'
 OUT=Path(sys.argv[1]).resolve();OUT.mkdir(parents=True,exist_ok=True)
 with tempfile.TemporaryDirectory(prefix='astraglass-stage-',dir=OUT) as tmp:
     stage=Path(tmp)/'stage';prefix=stage/'usr/local';share=prefix/'share/astraglass';qt=share/'qt6';engine=share/'Engine';fonts=share/'Fonts';binary=prefix/'libexec/astraglass';apps=prefix/'share/applications';bin=prefix/'bin';docs=share/'licenses'

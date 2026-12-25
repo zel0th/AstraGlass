@@ -21,3 +21,5 @@ Not full macOS feature parity: custom calendar navigation uses the modern Gregor
 ### Aspect inspector and colors
 
 The Qt native chart uses the actual Astrolog 8.0 default color assignments (`astrolog.as`, `data.cpp`, `xdata.cpp`), with its original alternative light-background palette. The first aspect is shown automatically; click a row or a line in the wheel for its exact angle, orb and concise clearly identified reference, including authored interpretation passages when a compatible local index is loaded. Native comparison charts have their own aspect detail pane. The app never fabricates author-specific passages.
+
+The preview package registers its bundled DejaVu Sans for the desktop UI, so a minimal FreeBSD desktop does not need separately installed Cyrillic fonts. Startup verifies Russian and English glyph coverage. Font licensing is included in the package.
