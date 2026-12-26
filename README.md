@@ -1,14 +1,16 @@
 # AstraGlass
 
-**Текущая проверенная предварительная версия / Current verified preview: 0.3.14** · Apple Silicon · macOS 27+
+**Текущая проверенная предварительная версия / Current verified preview: 0.3.15 (build 19)** · Apple Silicon · macOS 27+
 
-[Скачать / Download release v0.3.14](https://github.com/zel0th/AstraGlass/releases/tag/v0.3.14) · [Исходники этой сборки / Exact release source](https://github.com/zel0th/AstraGlass/tree/a8f790f5639f5850d66014b21a23ee0ec25eb771)
+[Скачать / Download release v0.3.15](https://github.com/zel0th/AstraGlass/releases/tag/v0.3.15) · [Исходники этой сборки / Exact release source](https://github.com/zel0th/AstraGlass/tree/a4189355619a8300f0612a52d2897a7caab5b5b9)
 
 Нативный интерфейс Astrolog 8.0: натальные карты, синастрия, транзиты, графика и отчёты, компактная сворачиваемая панель данных карты и аспектов с трактовками из собственной локальной библиотеки.
 
 Native Astrolog 8.0 interface for natal charts, synastry, transits, graphics and reports, with a collapsible chart-data and aspect inspector and a local interpretation library.
 
-**Новое в 0.3.14 / New in 0.3.14:** «Исследование → Звёзды» — 50 объектов каталога Astrolog, поиск, сортировка, соединения и опциональный звёздный слой карты. / Stars research tab with 50 Astrolog catalog objects, search, sorting, conjunctions and an independent optional chart layer. Native macOS 27 ARM64 tests and signed package verification [passed](https://github.com/zel0th/AstraGlass/actions/runs/51964936990).
+**Новое в 0.3.15 / New in 0.3.15:** встроенная отдельная библиотека исторических трактовок Вивиана Робсона по изданию 1923 года: 333 записи для 31 объекта, в том числе 213 однозначных соединений. Сложные условия не применяются автоматически; отсутствующие страницы отмечены. Это исторические астрологические трактовки, а не научно подтверждённые прогнозы. / A separate bundled historical interpretation collection based on Vivian Robson's 1923 edition: 333 records for 31 objects, including 213 exact conjunctions. Complex conditions are not automatically matched; missing pages are identified. These are historical astrological interpretations, not scientifically validated predictions. [Native macOS 27 ARM64 CI](https://github.com/zel0th/AstraGlass/actions/runs/51977436280) passed, including library, workspace and signed-package checks.
+
+**0.3.14:** «Исследование → Звёзды» — 50 объектов каталога Astrolog, поиск, сортировка, соединения и опциональный звёздный слой карты. / Stars research tab with 50 Astrolog catalog objects, search, sorting, conjunctions and an independent optional chart layer. Native macOS 27 ARM64 tests and signed package verification [passed](https://github.com/zel0th/AstraGlass/actions/runs/51964936990).
 
 Пользовательские книги трактовок не включены. Проект в целом AGPL-3.0-or-later; независимый оригинальный код дополнительно под MIT — [LICENSE-MIT](LICENSE-MIT). / Personal interpretation books are not bundled; combined project AGPL-3.0-or-later, independently authored portions additionally MIT.
 
