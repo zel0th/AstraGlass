@@ -1,12 +1,14 @@
 # AstraGlass
 
-**Текущая проверенная предварительная версия / Current verified preview: 0.3.13** · Apple Silicon · macOS 27+
+**Текущая проверенная предварительная версия / Current verified preview: 0.3.14** · Apple Silicon · macOS 27+
 
-[Скачать / Download release v0.3.13](https://github.com/zel0th/AstraGlass/releases/tag/v0.3.13) · [Исходники этой сборки / Exact release source](https://github.com/zel0th/AstraGlass/tree/9408485479c141730b3982b5a72709e85a402f5e)
+[Скачать / Download release v0.3.14](https://github.com/zel0th/AstraGlass/releases/tag/v0.3.14) · [Исходники этой сборки / Exact release source](https://github.com/zel0th/AstraGlass/tree/a8f790f5639f5850d66014b21a23ee0ec25eb771)
 
 Нативный интерфейс Astrolog 8.0: натальные карты, синастрия, транзиты, графика и отчёты, компактная сворачиваемая панель данных карты и аспектов с трактовками из собственной локальной библиотеки.
 
 Native Astrolog 8.0 interface for natal charts, synastry, transits, graphics and reports, with a collapsible chart-data and aspect inspector and a local interpretation library.
+
+**Новое в 0.3.14 / New in 0.3.14:** «Исследование → Звёзды» — 50 объектов каталога Astrolog, поиск, сортировка, соединения и опциональный звёздный слой карты. / Stars research tab with 50 Astrolog catalog objects, search, sorting, conjunctions and an independent optional chart layer. Native macOS 27 ARM64 tests and signed package verification [passed](https://github.com/zel0th/AstraGlass/actions/runs/51964936990).
 
 Пользовательские книги трактовок не включены. Проект в целом AGPL-3.0-or-later; независимый оригинальный код дополнительно под MIT — [LICENSE-MIT](LICENSE-MIT). / Personal interpretation books are not bundled; combined project AGPL-3.0-or-later, independently authored portions additionally MIT.
 
