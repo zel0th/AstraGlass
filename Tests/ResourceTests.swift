@@ -100,6 +100,23 @@ struct ResourceTests {
         let pair = [(1, 359.0), (2, 1.0), (3, 180.0)].map {
             PlanetPosition(id: $0.0, longitude: $0.1, latitude: 0, speed: 1, house: 1)
         }
+        let catalog = (84...133).map { PlanetPosition(id: $0, longitude: Double($0 - 84) * 7.2, latitude: 0, speed: 0, house: 1) }
+        for comparison in [false, true] {
+            for secondary in [false, true] {
+                let stars = ChartWheelGeometry.starMarkers(positions: catalog, asc: 352, radius: 300, center: center,
+                                                            secondary: secondary, comparison: comparison)
+                precondition(stars.count == 50 && Set(stars.keys) == FixedStarCatalog.ids)
+                precondition(stars == ChartWheelGeometry.starMarkers(positions: Array(catalog.reversed()), asc: 352, radius: 300, center: center,
+                                                                     secondary: secondary, comparison: comparison))
+                let lane = 300 * ChartWheelGeometry.starMarkerLane(secondary: secondary, comparison: comparison)
+                for marker in stars.values { precondition(abs(hypot(marker.x - center.x, marker.y - center.y) - lane) < 0.001) }
+                for (id, marker) in stars {
+                    for (other, second) in stars where id != other {
+                        precondition(hypot(marker.x - second.x, marker.y - second.y) >= 10.5 - 0.001)
+                    }
+                }
+            }
+        }
         let marks = ChartWheelGeometry.planetMarkers(positions: pair, asc: 0, radius: 300, center: center)
         precondition(marks == ChartWheelGeometry.planetMarkers(positions: Array(pair.reversed()), asc: 0, radius: 300, center: center))
         precondition(abs(marks[1]!.y + marks[2]!.y - 2 * center.y) < 0.001)

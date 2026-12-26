@@ -14,6 +14,7 @@ struct ChartInspectorSummaryData {
     let engine: String
     let julianDay: Double
     let positions: [PlanetPosition]
+    let fixedStarCount: Int
     let cusps: [HouseCusp]
     let elements: [Int]       // fire, earth, air, water
     let modalities: [Int]     // cardinal, fixed, mutable
@@ -25,9 +26,13 @@ struct ChartInspectorSummaryData {
         self.place = place
         engine = snapshot.engine
         julianDay = snapshot.julianDay
-        positions = snapshot.positions.filter {
+        let visible = snapshot.positions.filter {
             Self.validLongitude($0.longitude) && $0.latitude.isFinite && $0.speed.isFinite
         }
+        fixedStarCount = visible.filter(\.isFixedStar).count
+        // Keep the compact planet/point distribution comparable when the
+        // optional 50-entry star layer is enabled; stars have their own table.
+        positions = visible.filter { !$0.isFixedStar }
         cusps = snapshot.houseCusps.prefix(12).enumerated().compactMap { index, longitude in
             Self.validLongitude(longitude) ? HouseCusp(id: index + 1, longitude: longitude) : nil
         }

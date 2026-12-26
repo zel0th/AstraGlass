@@ -4,6 +4,7 @@
 // the positions and aspect grid computed by its own calculation routines.
 #include "astrolog.h"
 #include <cstring>
+#include <cmath>
 
 int AstrologMain(int argc, char **argv);
 
@@ -55,6 +56,7 @@ int main(int argc, char **argv) {
   byte previousIgnore[objMax];
   memcpy(previousIgnore, ignore, sizeof(previousIgnore));
   ciMain = ciCore;
+  if (us.fStar) EnsureStarBright();
   if (us.nRel) CastRelation(); else CastChart(1);
   if (comparison) {
     if (!us.nRel || !FCreateGridRelation(fFalse)) return 3;
@@ -79,8 +81,17 @@ int main(int argc, char **argv) {
   for (int i = 0; i <= is.nObj; ++i) {
     if (FIgnore(i)) continue;
     if (comma) printf(","); comma = true;
-    printf("{\"id\":%d,\"longitude\":%.10f,\"latitude\":%.10f,\"speed\":%.10f,\"house\":%d}",
+    printf("{\"id\":%d,\"longitude\":%.10f,\"latitude\":%.10f,\"speed\":%.10f,\"house\":%d",
       i, planet[i], planetalt[i], ret[i], inhouse[i]);
+    if (FStar(i)) {
+      // Standard catalog names are fixed ASCII strings, not user input.
+      printf(",\"fixedStarName\":\"%s\"", szObjName[i]);
+      const real magnitude = rStarBright[i - oNorm];
+      if (std::isfinite(magnitude) && magnitude != rStarNot)
+        printf(",\"magnitude\":%.3f", magnitude);
+      else printf(",\"magnitude\":null");
+    }
+    printf("}");
   }
   printf("],\"houseCusps\":[");
   for (int i = 1; i <= 12; ++i) printf("%s%.10f", i > 1 ? "," : "", chouse[i]);

@@ -87,7 +87,7 @@ struct WorkspaceView: View {
                     Spacer()
                 }.padding(.horizontal, 20).padding(.top, 21).padding(.bottom, 23)
                 List(selection: $model.section) {
-                    Section(L10n.text("Исследование")) { ForEach([AppSection.savedCharts, .chart, .planets, .aspects]) { item in Label(L10n.text(item.rawValue), systemImage: item.symbol).tag(item) } }
+                    Section(L10n.text("Исследование")) { ForEach([AppSection.savedCharts, .chart, .planets, .stars, .aspects]) { item in Label(L10n.text(item.rawValue), systemImage: item.symbol).tag(item) } }
                     Section(L10n.text("Динамика")) { ForEach([AppSection.relationships, .transits, .reports, .graphics]) { item in Label(L10n.text(item.rawValue), systemImage: item.symbol).tag(item) } }
                     Section(L10n.text("Тексты")) { Label(L10n.text(AppSection.library.rawValue), systemImage: AppSection.library.symbol).tag(AppSection.library) }
                 }.listStyle(.sidebar)
@@ -104,6 +104,7 @@ struct WorkspaceView: View {
                 case .savedCharts: SavedChartsView(model: model)
                 case .chart: ChartDashboard(model: model)
                 case .planets: PlanetTableView(model: model)
+                case .stars: StarTableView(model: model)
                 case .aspects: AspectTableView(model: model)
                 case .relationships: RelationshipView(model: model, transit: false)
                 case .transits: RelationshipView(model: model, transit: true)
@@ -116,7 +117,7 @@ struct WorkspaceView: View {
             .background(Color(nsColor: .windowBackgroundColor))
             .inspector(isPresented: $model.showInspector) {
                 InterpretationInspector(model: model)
-                    .inspectorColumnWidth(min: 360, ideal: model.isNativeChartSection ? 460 : 800, max: 1200)
+                    .inspectorColumnWidth(min: 360, ideal: (model.isNativeChartSection || model.section == .stars) ? 460 : 800, max: 1200)
             }
             .navigationTitle(model.title)
             .navigationSubtitle(model.place + " · " + model.dateSummary)

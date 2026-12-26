@@ -68,6 +68,57 @@ private func distance(_ a: Double, _ b: Double) -> Double {
                     "Empty object selection retains houses without invented objects")
         checked("Object choices, both nodes, retired Charon setting, and each of 24 aspect switches")
 
+        let oldPreferences = try JSONDecoder().decode(ChartPreferences.self, from: Data("""
+            {"enabledObjects":[1,2],"enabledAspects":[1,2]}
+            """.utf8))
+        try require(!oldPreferences.showsFixedStars && oldPreferences.activeStarIDs.isEmpty &&
+                    oldPreferences.enabledStars == FixedStarCatalog.ids && oldPreferences.starOrb == 1,
+                    "Legacy chart settings must remain star-off")
+        let study = try await engine.calculateStars(j2000)
+        let stars = study.positions.filter(\.isFixedStar)
+        try invariants(study)
+        try require(stars.count == 50 && Set(stars.map(\.id)) == FixedStarCatalog.ids,
+                    "The standard catalog must supply all fifty genuine chart positions")
+        try require(stars.allSatisfy { $0.fixedStarName == FixedStarCatalog.definition($0.id)?.engineName &&
+                    ($0.magnitude == nil || ($0.magnitude!.isFinite && $0.magnitude! < 999)) },
+                    "Star metadata must match engine IDs and avoid sentinel magnitude")
+        try require(abs(stars.first { $0.id == 84 }!.magnitude! + 1.46) < 0.02,
+                    "Sirius apparent magnitude must come from the engine")
+        try require(study.positions.filter { !$0.isFixedStar } == defaultSelection.positions,
+                    "A star study must preserve all normal object coordinates")
+        try require(study.aspects.allSatisfy {
+            FixedStarCatalog.contains($0.first) != FixedStarCatalog.contains($0.second) &&
+            $0.kind == 1 && $0.angle == 0 && $0.orb <= 1
+        }, "Research lists only mixed conjunctions within the chosen orb")
+        let widerStudy = try await engine.calculateStars(j2000, preferences: ChartPreferences(starOrb: 3))
+        try require(!widerStudy.aspects.isEmpty && widerStudy.aspects.allSatisfy { $0.orb <= 3 && FixedStarCatalog.contains($0.first) != FixedStarCatalog.contains($0.second) },
+                    "Research recomputes the selected orb and does not invent narrow conjunctions")
+        let partialPreferences = ChartPreferences(showsFixedStars: true, enabledStars: [84, 101])
+        let partial = try await engine.calculate(j2000, preferences: partialPreferences)
+        try require(Set(partial.positions.filter(\.isFixedStar).map(\.id)) == [84, 101], "Optional chart layer respects selected IDs")
+        try require(partial.positions.filter { !$0.isFixedStar } == defaultSelection.positions, "Stars must not move existing planets")
+        try require(partialPreferences.applying(to: partial).aspects == partial.aspects, "Repeated filtering cannot duplicate star aspects")
+        let roundTrip = try JSONDecoder().decode(ChartPreferences.self, from: JSONEncoder().encode(partialPreferences))
+        try require(roundTrip == partialPreferences && partialPreferences.engineArguments() == ChartPreferences.defaults.engineArguments(),
+                    "Persisted star settings round trip; legacy reports and graphics retain arguments")
+        func position(_ id: Int, _ longitude: Double) -> PlanetPosition {
+            PlanetPosition(id: id, longitude: longitude, latitude: 0, speed: 0, house: 1)
+        }
+        let synthetic = [position(1,359.8), position(2,340), position(84,0.2), position(85,1.3)]
+        let close = FixedStarCatalog.conjunctions(positions: synthetic, orb: 1)
+        try require(close.count == 1 && close[0].first == 1 && close[0].second == 84 && abs(close[0].orb - 0.4) < 1e-8,
+                    "Mixed conjunctions cross Aries zero and exclude stars outside orb")
+        let cross = FixedStarCatalog.comparisonConjunctions(primary: [position(1,359.8),position(84,0.2)],
+            secondary: [position(1,0.1),position(84,0.3)], orb: 1)
+        try require(cross.count == 2 && Set(cross.map(\.id)) == ["1-84-1","84-1-1"],
+                    "Mixed comparison aspects are directed and neither star-star nor planet-planet")
+        let starComparison = try await engine.comparison(j2000, secondary: j2000, transit: false, preferences: partialPreferences)
+        try require(starComparison.primary.positions == partial.positions && starComparison.secondary.positions == partial.positions &&
+                    starComparison.aspects.filter { FixedStarCatalog.contains($0.first) || FixedStarCatalog.contains($0.second) }.allSatisfy {
+                        FixedStarCatalog.contains($0.first) != FixedStarCatalog.contains($0.second) && $0.kind == 1 && $0.orb <= 1
+                    }, "Bi-wheel star positions preserve independent chart layers and mixed-aspect scope")
+        checked("Fixed stars: real 50-object catalog, magnitude, legacy settings and reports, selected layer, circular and directed conjunctions")
+
         let selectedReport = try await engine.relationship(j2000, secondary: j2000, preferences: .defaults)
         try require(selectedReport.count > 50, "Synastry must use the configured engine and selected objects")
         checked("Synastry runs through the same explicitly supplied executable")
@@ -273,6 +324,17 @@ private func distance(_ a: Double, _ b: Double) -> Double {
                     && russianLibrary.forSign(index:0).map(\.id) == ["ru"]
                     && russianLibrary.forHouse(number:1,sign:0).map(\.id) == ["ru"],
                     "Every chart/PDF lookup uses the same Russian-only library")
+        try require(russianLibrary.forPlanet(id: 84, sign: 0, house: 1).isEmpty &&
+                    russianLibrary.forAspect(first: 1, second: 84, angle: 0).isEmpty,
+                    "No generic planet, aspect or sign interpretation may stand in for a star")
+        var namedStar = russian
+        namedStar["id"] = "star-fixture"; namedStar["bindings"] = ["star:84", "star-conjunction:1:84"]
+        try writeLanguageFixture([namedStar])
+        let explicitStarLibrary = try InterpretationLibrary(url: fixtureURL)
+        try require(explicitStarLibrary.forPlanet(id: 84, sign: 0, house: 1).map(\.id) == ["star-fixture"] &&
+                    explicitStarLibrary.forAspect(first: 84, second: 1, angle: 0).map(\.id) == ["star-fixture"] &&
+                    explicitStarLibrary.forAspect(first: 84, second: 1, angle: 90).isEmpty,
+                    "Explicit future star bindings work, without generic interpretation fallback")
         try writeLanguageFixture([english])
         do { _ = try InterpretationLibrary(url: fixtureURL); throw TestFailure(description: "English-only corpus must not import") }
         catch InterpretationError.invalidCorpus { }

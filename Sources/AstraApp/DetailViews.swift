@@ -7,7 +7,7 @@ struct PlanetTableView: View {
         VStack(alignment: .leading, spacing: 22) {
             SectionHeading(eyebrow: L10n.text("Положения"), title: L10n.text("Планеты и точки"), subtitle: L10n.text("Эклиптическая долгота, движение и положение в домах"))
             if let snapshot = model.displaySnapshot {
-                Table(snapshot.positions, selection: Binding<Int?>(get: { model.selectedPlanet }, set: { if let id = $0 { model.selectPlanet(id) } })) {
+                Table(snapshot.positions.filter { !$0.isFixedStar }, selection: Binding<Int?>(get: { model.selectedPlanet }, set: { if let id = $0 { model.selectPlanet(id) } })) {
                     TableColumn(L10n.text("Объект")) { p in HStack(spacing: 12) { Text(AstroStyle.glyph(p.id)).font(AstroStyle.symbolFont(size: 24)).lineLimit(1).minimumScaleFactor(0.65).frame(width: 32).foregroundStyle(AstroStyle.objectColor(p.id)); Text(AstroStyle.name(p.id)).fontWeight(.medium) } }.width(min: 140, ideal: 170)
                     TableColumn(L10n.text("Знак")) { p in HStack { Text(AstroStyle.signGlyphs[p.sign]).font(AstroStyle.symbolFont(size: 16)).foregroundStyle(AstroStyle.elementColors[p.sign % 4]); Text(AstroStyle.signNames[p.sign]) } }.width(min: 100, ideal: 120)
                     TableColumn(L10n.text("Положение")) { p in Text(AstroStyle.position(p.longitude)).monospacedDigit() }.width(min: 75, ideal: 85)
@@ -237,20 +237,26 @@ private struct InterpretationDetail: View {
                         Text((model.comparisonSecondarySelected ? "② " : "① ") + AstroStyle.name(planet.id)).font(.system(size: 23, weight: .medium, design: .serif))
                         Text(AstroStyle.signNames[planet.sign] + " · " + AstroStyle.position(planet.longitude)).font(.subheadline)
                         Text(L10n.text("Дом в собственной карте: \(planet.house)", "House in its own chart: \(planet.house)")).font(.caption).foregroundStyle(.secondary)
+                        if planet.isFixedStar { starInformation(planet) }
                     } else {
                         Text(L10n.text("Выберите элемент карты")).font(.headline)
                     }
                     Text(L10n.text("Ниже — общие трактовки положений и аспектов; они не являются отдельной интерпретацией синастрии или транзита.", "Below are general interpretations of positions and aspects, not a dedicated synastry or transit interpretation."))
                         .font(.caption).foregroundStyle(.secondary)
-                } else if let aspect = model.selectedAspect {
+                } else if let aspect = model.inspectedAspect {
                     Text("\(AstroStyle.name(aspect.first))\n\(AstroStyle.aspectName(aspect.angle).lowercased())\n\(AstroStyle.name(aspect.second))").font(.system(size: 23, weight: .medium, design: .serif))
                     Text(String(format:L10n.text("Орбис %.2f°"),abs(aspect.orb))).font(.caption).foregroundStyle(.secondary)
                 } else if model.section == .library, let record = model.selectedRecord {
                     Text(record.title).font(.system(size: 23, weight: .medium, design: .serif))
                     Text(L10n.text(record.category)).font(.caption).foregroundStyle(.secondary)
                 } else if let p = model.selectedPosition {
-                    HStack(alignment: .center, spacing: 14) { Text(AstroStyle.glyph(p.id)).font(AstroStyle.symbolFont(size: 43)).foregroundStyle(AstroStyle.objectColor(p.id)); VStack(alignment: .leading,spacing:5) { Text(AstroStyle.name(p.id)).font(.system(size: 24, weight: .medium, design: .serif)); Text("\(AstroStyle.signNames[p.sign]) · \(AstroStyle.position(p.longitude))").font(.subheadline).foregroundStyle(.secondary) } }
-                    HStack { Label(L10n.text("\(p.house) дом", "House \(p.house)"),systemImage:"house"); if p.isRetrograde { Text(L10n.text("Ретроградная")) } }.font(.caption).foregroundStyle(.secondary)
+                    HStack(alignment: .center, spacing: 14) {
+                        if p.isFixedStar { Image(systemName: FixedStarCatalog.definition(p.id)?.isSpecialPoint == true ? "scope" : "star.fill").font(.system(size: 30)).foregroundStyle(AstroStyle.objectColor(p.id)) }
+                        else { Text(AstroStyle.glyph(p.id)).font(AstroStyle.symbolFont(size: 43)).foregroundStyle(AstroStyle.objectColor(p.id)) }
+                        VStack(alignment: .leading,spacing:5) { Text(AstroStyle.name(p.id)).font(.system(size: 24, weight: .medium, design: .serif)); Text("\(AstroStyle.signNames[p.sign]) · \(AstroStyle.position(p.longitude))").font(.subheadline).foregroundStyle(.secondary) }
+                    }
+                    HStack { Label(L10n.text("\(p.house) дом", "House \(p.house)"),systemImage:"house"); if p.isRetrograde && !p.isFixedStar { Text(L10n.text("Ретроградная")) } }.font(.caption).foregroundStyle(.secondary)
+                    if p.isFixedStar { starInformation(p) }
                 }
             }.frame(maxWidth:.infinity,alignment:.leading).padding(23)
             Divider()
@@ -264,7 +270,13 @@ private struct InterpretationDetail: View {
                     Button(L10n.text("Подключить тексты…", "Connect texts…")) { model.importLibrary(showLibrary: false) }
                 }.padding()
             } else if passages.isEmpty {
-                if model.inspectedAspect != nil {
+                if let aspect = model.inspectedAspect, FixedStarCatalog.contains(aspect.first) || FixedStarCatalog.contains(aspect.second) {
+                    EmptyPanel(title: L10n.text("Нет трактовки для этого соединения со звездой"),
+                               description: L10n.text("В подключённой библиотеке нет подходящего раздела.", "The connected library has no matching passage."), symbol: "star").padding()
+                } else if model.selectedPosition?.isFixedStar == true || model.comparisonPosition?.isFixedStar == true {
+                    EmptyPanel(title: L10n.text("В подключённой библиотеке нет трактовки этой звезды"),
+                               description: L10n.text("Координаты рассчитаны Astrolog. Авторская трактовка не подменяется общими текстами.", "Coordinates are calculated by Astrolog. Generic texts do not replace an author's interpretation."), symbol: "star").padding()
+                } else if model.inspectedAspect != nil {
                     EmptyPanel(title: L10n.text("Нет трактовки для этого аспекта", "No interpretation for this aspect"),
                                description: L10n.text("В подключённой библиотеке нет подходящего раздела.",
                                                       "The connected library has no matching passage."),
@@ -275,12 +287,20 @@ private struct InterpretationDetail: View {
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 25) {
-                        if model.inspectedAspect != nil && model.interpretationPack == .podvodny { Text(L10n.text("В книгах описаны проявления аспекта для каждой планеты отдельно. Ниже приведены эти авторские разделы.")).font(.caption).foregroundStyle(.secondary) }
+                        if let aspect = model.inspectedAspect, !FixedStarCatalog.contains(aspect.first), !FixedStarCatalog.contains(aspect.second), model.interpretationPack == .podvodny { Text(L10n.text("В книгах описаны проявления аспекта для каждой планеты отдельно. Ниже приведены эти авторские разделы.")).font(.caption).foregroundStyle(.secondary) }
                         ForEach(passages) { record in SourcePassageView(record: record); Divider() }
                     }.padding(23)
                 }
             }
         }.frame(maxHeight: .infinity, alignment: .top)
+    }
+    private func starInformation(_ star: PlanetPosition) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(L10n.text("Эклиптическая широта", "Ecliptic latitude") + " · " + String(format: "%+.3f°", star.latitude))
+            Text(L10n.text("Звёздная величина") + " · " + (star.magnitude.map { String(format: "%.2f", $0) } ?? "—"))
+            if let name = star.fixedStarName { Text("Astrolog · " + name) }
+            if FixedStarCatalog.definition(star.id)?.isSpecialPoint == true { Text(L10n.text("Особый объект каталога, не отдельная звезда.", "A special catalog object, not an individual star.")) }
+        }.font(.caption).foregroundStyle(.secondary)
     }
 }
 

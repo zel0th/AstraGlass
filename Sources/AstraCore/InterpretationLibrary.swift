@@ -239,12 +239,21 @@ public struct InterpretationLibrary: Sendable {
     }
 
     public func forPlanet(id: Int, sign: Int, house: Int) -> [InterpretationRecord] {
-        lookup(["planet-sign:\(id):\(sign)", "planet-house:\(id):\(house)", "planet:\(id)"])
+        if FixedStarCatalog.contains(id) {
+            return lookup(["star:\(id)"])
+        }
+        return lookup(["planet-sign:\(id):\(sign)", "planet-house:\(id):\(house)", "planet:\(id)"])
     }
 
     /// Each endpoint's aspect passage is shown independently, as written by the author.
     /// The supplied books do not contain synthetic two-planet pair interpretations.
     public func forAspect(first: Int, second: Int, angle: Double) -> [InterpretationRecord] {
+        if FixedStarCatalog.contains(first) || FixedStarCatalog.contains(second) {
+            // Never reuse a generic planet/conjunction interpretation for a
+            // fixed star. A future imported library may provide this exact key.
+            if abs(angle) < 0.01 { return lookup(["star-conjunction:\(min(first, second)):\(max(first, second))"]) }
+            return []
+        }
         let supported = [0, 30, 36, 40, 45, 60, 72, 90, 108, 120, 135, 144, 150, 180]
         guard let exact = supported.first(where: { abs(Double($0) - angle) < 0.01 }) else { return [] }
         return lookup(["aspect-pair:\(exact):\(min(first, second)):\(max(first, second))", "aspect-planet:\(exact):\(first)", "aspect-planet:\(exact):\(second)", "aspect:\(exact)"])

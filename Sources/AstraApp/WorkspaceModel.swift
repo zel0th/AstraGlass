@@ -30,6 +30,12 @@ final class WorkspaceModel: ObservableObject {
         didSet { if secondaryPlace != oldValue { pauseTimeAnimation(); invalidateDerivedResults() } }
     }
     @Published var snapshot: ChartSnapshot?
+    @Published private(set) var starStudy: ChartSnapshot?
+    @Published private(set) var starStudyIsRunning = false
+    @Published private(set) var starStudyError: String?
+    @Published private(set) var selectedStudyStar: Int?
+    @Published private(set) var selectedStudyConjunction: ChartAspect?
+    private var starStudyTask: Task<Void, Never>?
     @Published var selectedPlanet: Int?
     @Published var selectedAspect: ChartAspect?
     @Published var selectedSign: Int?
@@ -40,6 +46,12 @@ final class WorkspaceModel: ObservableObject {
             guard section != oldValue else { return }
             pauseTimeAnimation()
             if oldValue == .transits && section != .transits { cancelTimelineWork(clearEvents: false) }
+            if section == .stars {
+                selectedSign = nil; selectedHouse = nil; selectedPlanet = nil; selectedAspect = nil
+                calculateStarStudy()
+            } else if oldValue == .stars {
+                invalidateStarStudy()
+            }
             if isComparisonSection || oldValue == .relationships || oldValue == .transits {
                 selectedSign = nil
                 selectedHouse = nil
@@ -153,11 +165,7 @@ final class WorkspaceModel: ObservableObject {
 
     var displaySnapshot: ChartSnapshot? {
         guard let snapshot else { return nil }
-        return ChartSnapshot(engine: snapshot.engine, julianDay: snapshot.julianDay,
-            positions: snapshot.positions.filter { preferences.enabledObjects.contains($0.id) },
-            houseCusps: snapshot.houseCusps,
-            aspects: snapshot.aspects.filter { preferences.enabledAspects.contains($0.kind) && preferences.enabledObjects.contains($0.first) && preferences.enabledObjects.contains($0.second) },
-            unavailableObjects: snapshot.unavailableObjects.filter { preferences.enabledObjects.contains($0) }, rawReport: snapshot.rawReport, ascendant: snapshot.ascendant, midheaven: snapshot.midheaven)
+        return preferences.applying(to: snapshot)
     }
     var isNativeChartSection: Bool { (section ?? .chart) == .chart }
 
@@ -169,7 +177,46 @@ final class WorkspaceModel: ObservableObject {
     }
 
     var unavailableObjectNames: [String] { displaySnapshot?.unavailableObjects.map { AstroStyle.name($0) } ?? [] }
-    var selectedPosition: PlanetPosition? { snapshot?.positions.first { $0.id == selectedPlanet } }
+    var selectedPosition: PlanetPosition? {
+        if section == .stars { return starStudy?.positions.first { $0.id == selectedStudyStar } }
+        return snapshot?.positions.first { $0.id == selectedPlanet }
+    }
+    var starStudyPositions: [PlanetPosition] { starStudy?.positions.filter(\.isFixedStar) ?? [] }
+    var starStudyConjunctions: [ChartAspect] {
+        starStudy?.aspects.filter { FixedStarCatalog.contains($0.first) != FixedStarCatalog.contains($0.second) }
+            .sorted { $0.orb == $1.orb ? $0.id < $1.id : $0.orb < $1.orb } ?? []
+    }
+    func selectStudyStar(_ id: Int) {
+        guard section == .stars, starStudyPositions.contains(where: { $0.id == id }) else { return }
+        selectedStudyStar = id; selectedStudyConjunction = nil; showInspector = true
+    }
+    func selectStudyConjunction(_ aspect: ChartAspect) {
+        guard section == .stars, starStudyConjunctions.contains(aspect) else { return }
+        selectedStudyConjunction = aspect; selectedStudyStar = nil; showInspector = true
+    }
+    private func invalidateStarStudy() {
+        starStudyTask?.cancel(); starStudyTask = nil
+        starStudy = nil; starStudyError = nil; starStudyIsRunning = false
+        selectedStudyStar = nil; selectedStudyConjunction = nil
+    }
+    func calculateStarStudy() {
+        invalidateStarStudy()
+        guard section == .stars else { return }
+        let chart = input, options = preferences
+        starStudyIsRunning = true
+        starStudyTask = Task {
+            do {
+                let result = try await engine.calculateStars(chart, preferences: options)
+                guard !Task.isCancelled, section == .stars, input == chart, preferences == options else { return }
+                starStudy = result; starStudyIsRunning = false
+            } catch is CancellationError { }
+            catch {
+                if !Task.isCancelled, section == .stars, input == chart, preferences == options {
+                    starStudyError = error.localizedDescription; starStudyIsRunning = false
+                }
+            }
+        }
+    }
     var mainPlanets: [PlanetPosition] { snapshot?.positions.filter { (1...10).contains($0.id) } ?? [] }
     var isComparisonSection: Bool { section == .relationships || section == .transits }
 
@@ -203,7 +250,8 @@ final class WorkspaceModel: ObservableObject {
     }
 
     var inspectedAspect: ChartAspect? {
-        isComparisonSection ? (comparisonIsVisible ? comparisonAspect : nil) : selectedAspect
+        if section == .stars { return selectedStudyConjunction }
+        return isComparisonSection ? (comparisonIsVisible ? comparisonAspect : nil) : selectedAspect
     }
 
     func openInspectorAspect(_ aspect: ChartAspect) {
@@ -253,6 +301,11 @@ final class WorkspaceModel: ObservableObject {
     var relevantPassages: [InterpretationRecord] {
         guard let library else { return [] }
         if let selectedRecord, section == .library { return [selectedRecord] }
+        if section == .stars {
+            if let aspect = selectedStudyConjunction { return library.forAspect(first: aspect.first, second: aspect.second, angle: aspect.angle) }
+            if let star = selectedPosition { return library.forPlanet(id: star.id, sign: star.sign, house: star.house) }
+            return []
+        }
         if let selectedSign { return library.forSign(index: selectedSign) }
         if let house = selectedHouse, let cusps = inspectorCusps, cusps.indices.contains(house - 1) { return library.forHouse(number: house, sign: AstroStyle.sign(cusps[house - 1])) }
         if comparisonIsVisible {
@@ -296,11 +349,13 @@ final class WorkspaceModel: ObservableObject {
             } catch is CancellationError { }
             catch { if !Task.isCancelled { isCalculating = false; errorMessage = error.localizedDescription } }
         }
+        if section == .stars { calculateStarStudy() }
     }
 
     // Any changed input invalidates both completed and in-flight dependent work.
     // Canceled tasks also check their cancellation state before publishing results.
     private func invalidateChart() {
+        invalidateStarStudy()
         calculationTask?.cancel()
         calculationTask = nil
         snapshot = nil
@@ -354,7 +409,7 @@ final class WorkspaceModel: ObservableObject {
     var canNavigateTime: Bool {
         guard !showEditor, errorMessage == nil else { return false }
         switch section ?? .chart {
-        case .chart, .planets, .aspects, .relationships, .transits: return true
+        case .chart, .planets, .stars, .aspects, .relationships, .transits: return true
         default: return false
         }
     }
@@ -389,7 +444,7 @@ final class WorkspaceModel: ObservableObject {
     /// The next frame is calculated before replacing the current frame. No
     /// timer-driven overlapping engine requests and no stale chart/date pairing.
     var canAnimateTime: Bool {
-        canNavigateTime && !isCalculating && !reportIsRunning && !timelineIsRunning && !jumpIsRunning
+        section != .stars && canNavigateTime && !isCalculating && !reportIsRunning && !timelineIsRunning && !jumpIsRunning
     }
 
     func pauseTimeAnimation() {
@@ -900,7 +955,7 @@ final class WorkspaceModel: ObservableObject {
     private func exportPassages(for chart: ChartSnapshot) -> [InterpretationRecord] {
         guard let library else { return [] }
         var records: [InterpretationRecord] = []
-        for sign in Set(chart.positions.map(\.sign)).sorted() { records += library.forSign(index: sign) }
+        for sign in Set(chart.positions.filter { !$0.isFixedStar }.map(\.sign)).sorted() { records += library.forSign(index: sign) }
         for planet in chart.positions { records += library.forPlanet(id: planet.id, sign: planet.sign, house: planet.house) }
         for (index, cusp) in chart.houseCusps.enumerated() { records += library.forHouse(number: index + 1, sign: AstroStyle.sign(cusp)) }
         for aspect in chart.aspects { records += library.forAspect(first: aspect.first, second: aspect.second, angle: aspect.angle) }

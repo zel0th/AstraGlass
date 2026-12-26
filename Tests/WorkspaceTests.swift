@@ -410,6 +410,50 @@ struct WorkspaceTests {
         try await waitUntilFinished { model.isCalculating }
     }
 
+    static func checkFixedStarResearch(engine: AstrologEngine, folder: URL) async throws {
+        let previous = UserDefaults.standard.object(forKey: "chartPreferences")
+        defer { UserDefaults.standard.set(previous, forKey: "chartPreferences") }
+        let model = WorkspaceModel(engine: engine, databaseURL: folder.appendingPathComponent("stars.json"))
+        model.preferences = .defaults
+        model.input = ChartInput(year: 2000, month: 1, day: 1, hour: 12, utcOffset: 3, longitude: 37.6173, latitude: 55.7558)
+        model.calculate()
+        try await waitUntilFinished { model.isCalculating }
+        let original = model.snapshot?.positions
+        try require(original != nil && original!.allSatisfy { !$0.isFixedStar }, "Legacy wheel remains star-off")
+        model.section = .stars
+        try await waitUntilFinished { model.starStudyIsRunning }
+        try require(model.starStudyPositions.count == 50 && !model.starStudyConjunctions.isEmpty,
+                    "Research has real star positions and closest conjunctions without enabling the wheel")
+        try require(model.snapshot?.positions == original && model.chartInspectorSummary == nil,
+                    "Research must not overwrite chart data or display unrelated chart summary")
+        model.selectStudyStar(84)
+        try require(model.selectedPosition?.id == 84 && model.inspectedAspect == nil && model.relevantPassages.isEmpty,
+                    "Star selection must not invent library text")
+        if let conjunction = model.starStudyConjunctions.first {
+            model.selectStudyConjunction(conjunction)
+            try require(model.inspectedAspect == conjunction && model.selectedPosition == nil,
+                        "Conjunction selection opens corresponding inspector")
+        }
+        let oldJD = model.starStudy?.julianDay
+        model.input.day = 2
+        model.calculate()
+        try require(model.starStudy == nil, "Old star data must not display with new date")
+        try await waitUntilFinished { model.starStudyIsRunning || model.isCalculating }
+        try require(model.starStudy?.julianDay != nil && model.starStudy?.julianDay != oldJD, "Changed chart recomputes star data")
+        model.section = .chart
+        try require(model.starStudy == nil, "Leaving research discards stale state")
+        model.preferences = ChartPreferences(showsFixedStars: true, enabledStars: [84, 99])
+        try await waitUntilFinished { model.isCalculating }
+        try require(Set(model.displaySnapshot?.positions.filter(\.isFixedStar).map(\.id) ?? []) == [84, 99],
+                    "Selected star layer reaches the actual native wheel")
+        try require(model.chartInspectorSummary?.fixedStarCount == 2 &&
+                    model.chartInspectorSummary?.positions.allSatisfy { !FixedStarCatalog.contains($0.id) } == true,
+                    "Compact summary counts stars separately without changing planetary distribution")
+        model.preferences = .defaults
+        try await waitUntilFinished { model.isCalculating }
+        try require(model.displaySnapshot?.positions.allSatisfy { !$0.isFixedStar } == true, "Disabling layer restores chart")
+    }
+
     static func main() async {
         do {
             let root = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? FileManager.default.currentDirectoryPath)
@@ -440,6 +484,9 @@ struct WorkspaceTests {
             checks.append("Aspect inspector: new and reopened charts, library lookup, back navigation, comparisons and filters")
             try await checkChartInspectorSummary(engine: engine, folder: dbFolder)
             checks.append("Compact chart inspector: real filtered data, tally, bounded panes, selection and stale-data rejection")
+
+            try await checkFixedStarResearch(engine: engine, folder: dbFolder)
+            checks.append("Fixed-star research, native wheel preferences, separate tally, and stale-data rejection")
 
             let model = WorkspaceModel(engine: engine, databaseURL: dbFolder.appendingPathComponent("workspace.json"))
             model.errorMessage = nil // Bundled books are optional in this headless harness.

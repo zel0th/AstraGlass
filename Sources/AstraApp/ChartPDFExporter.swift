@@ -13,7 +13,7 @@ enum ChartPDFExporter {
         let writer = try ReportWriter(title: title)
         try writer.cover(snapshot: snapshot, title: title, subtitle: subtitle, system: system)
         writer.newPage()
-        try writer.append(positions(snapshot), title: L10n.text("Положения планет и точек", "Planet and point positions"))
+        try writer.append(positions(snapshot), title: snapshot.positions.contains(where: \.isFixedStar) ? L10n.text("Положения планет, точек и звёзд", "Planet, point and star positions") : L10n.text("Положения планет и точек", "Planet and point positions"))
         if !snapshot.houseCusps.isEmpty {
             try writer.append(houses(snapshot), title: L10n.text("Дома карты", "Chart houses"))
         }

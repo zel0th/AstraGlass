@@ -40,6 +40,12 @@ struct ChartInspectorSummaryView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 7) {
                         metadata
+                        if data.fixedStarCount > 0 {
+                            Button { model.section = .stars } label: {
+                                Label(L10n.text("Звёзды на карте: \(data.fixedStarCount)", "Stars on chart: \(data.fixedStarCount)"), systemImage: "star")
+                                    .font(.caption)
+                            }.buttonStyle(.plain).foregroundStyle(AstroStyle.accent)
+                        }
                         Divider()
                         DisclosureGroup(isExpanded: $tablesExpanded) {
                             tables.padding(.top, 5)

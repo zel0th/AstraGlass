@@ -302,3 +302,28 @@
 "Мои карты" = "My charts";
 "Пуллен S.Ratio плавно распределяет размеры домов между ASC и MC по соотношению длин секторов." = "Pullen S.Ratio smoothly distributes house sizes between ASC and MC using quadrant size ratios.";
 "Пуллен S.Delta плавно распределяет размеры домов между ASC и MC по разности длин секторов." = "Pullen S.Delta smoothly distributes house sizes between ASC and MC using quadrant size differences.";
+
+/* Fixed stars */
+"Звёзды" = "Stars";
+"Открыть сведения о звезде" = "Open star details";
+"Нет трактовки для этого соединения со звездой" = "No interpretation for this star conjunction";
+"В подключённой библиотеке нет трактовки этой звезды" = "The connected library has no interpretation for this star";
+"Звёздная величина" = "Magnitude";
+"Показывать звёзды на карте" = "Show stars on chart";
+"Соединения" = "Conjunctions";
+"Все положения" = "All positions";
+"Поиск по названию" = "Search by name";
+"Сортировка" = "Sort by";
+"Долгота" = "Longitude";
+"Рассчитываем звёзды" = "Calculating stars";
+"Не удалось рассчитать звёзды" = "Unable to calculate stars";
+"Нет соединений со звёздами" = "No star conjunctions";
+"Нет подходящих объектов" = "No matching objects";
+"Измените поиск." = "Change the search.";
+"Звёзды ещё не рассчитаны" = "Stars not yet calculated";
+"Запустите расчёт карты." = "Calculate the chart.";
+"Звезда" = "Star";
+"Планета или точка" = "Planet or point";
+"Орбис" = "Orb";
+"Широта" = "Latitude";
+"Величина" = "Magnitude";

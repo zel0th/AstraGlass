@@ -73,6 +73,11 @@ public struct PlanetPosition: Codable, Hashable, Identifiable, Sendable {
     /// Ecliptic longitude velocity, degrees per day; negative is retrograde.
     public let speed: Double
     public let house: Int
+    /// Present only on the 50 Astrolog fixed-star catalog positions. A missing
+    /// magnitude is represented by nil, never the engine sentinel 999.99.
+    public var fixedStarName: String? = nil
+    public var magnitude: Double? = nil
+    public var isFixedStar: Bool { FixedStarCatalog.contains(id) }
     public var sign: Int { min(11, max(0, Int(longitude / 30))) }
     public var degreeInSign: Double { longitude.truncatingRemainder(dividingBy: 30) }
     public var isRetrograde: Bool { speed < 0 }
@@ -202,15 +207,36 @@ public actor AstrologEngine {
 
     public func calculate(_ input: ChartInput, preferences: ChartPreferences? = nil) async throws -> ChartSnapshot {
         try input.validate()
-        let text = try await execute(arguments: ["--json"] + input.arguments + (preferences?.engineArguments(keepPrincipalPlanets: true) ?? []), timeout: 20)
+        let text = try await execute(arguments: ["--json"] + input.arguments + (preferences?.engineArguments(keepPrincipalPlanets: true, includeFixedStars: true) ?? []), timeout: 20)
         guard let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}") else { throw AstrologError.invalidOutput }
         let data = Data(text[start...end].utf8)
         let result = try JSONDecoder().decode(ChartSnapshot.self, from: data)
         guard result.positions.count >= 10, result.houseCusps.count == 12,
+              Set(result.positions.map(\.id)).count == result.positions.count,
               result.positions.allSatisfy({ $0.longitude.isFinite && $0.latitude.isFinite && $0.speed.isFinite }),
+              result.positions.filter(\.isFixedStar).allSatisfy({
+                  (0..<360).contains($0.longitude) && (-90...90).contains($0.latitude) &&
+                  $0.fixedStarName == FixedStarCatalog.definition($0.id)?.engineName && $0.magnitude?.isFinite != false
+              }),
               result.houseCusps.allSatisfy(\.isFinite),
               result.ascendant?.isFinite != false, result.midheaven?.isFinite != false else { throw AstrologError.invalidOutput }
         return preferences?.applying(to: result) ?? result
+    }
+
+    /// The research screen computes the full catalog independently of the
+    /// visible star layer and the general aspect filter. No change to stored
+    /// preferences or the native wheel's already calculated snapshot.
+    public func calculateStars(_ input: ChartInput, preferences: ChartPreferences = .defaults) async throws -> ChartSnapshot {
+        var study = preferences.normalized
+        study.showsFixedStars = true
+        study.enabledStars = FixedStarCatalog.ids
+        study.enabledAspects = [1]
+        let chart = try await calculate(input, preferences: study)
+        let missing = FixedStarCatalog.ids.subtracting(chart.positions.map(\.id))
+        return ChartSnapshot(engine: chart.engine, julianDay: chart.julianDay, positions: chart.positions,
+            houseCusps: chart.houseCusps, aspects: chart.aspects.filter { FixedStarCatalog.contains($0.first) != FixedStarCatalog.contains($0.second) },
+            unavailableObjects: Set(chart.unavailableObjects).union(missing).sorted(), rawReport: chart.rawReport,
+            ascendant: chart.ascendant, midheaven: chart.midheaven)
     }
 
     public func report(_ input: ChartInput, options: [String] = ["-v"], preferences: ChartPreferences? = nil) async throws -> String {
@@ -246,8 +272,12 @@ public actor AstrologEngine {
         guard let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}") else { throw AstrologError.invalidOutput }
         let grid = try JSONDecoder().decode(Grid.self, from: Data(text[start...end].utf8))
         let firstIDs = Set(primary.positions.map(\.id)), secondIDs = Set(secondChart.positions.map(\.id))
-        let aspects = grid.aspects.filter {
-            firstIDs.contains($0.first) && secondIDs.contains($0.second) && preferences.enabledAspects.contains($0.kind)
+        var aspects = grid.aspects.filter {
+            firstIDs.contains($0.first) && secondIDs.contains($0.second) && preferences.enabledAspects.contains($0.kind) &&
+            !FixedStarCatalog.contains($0.first) && !FixedStarCatalog.contains($0.second)
+        }
+        if preferences.enabledAspects.contains(1) {
+            aspects += FixedStarCatalog.comparisonConjunctions(primary: primary.positions, secondary: secondChart.positions, orb: preferences.starOrb)
         }
         guard aspects.allSatisfy({ $0.angle.isFinite && $0.orb.isFinite }) else { throw AstrologError.invalidOutput }
         return ComparisonSnapshot(primary: primary, secondary: secondChart, aspects: aspects, transit: transit)

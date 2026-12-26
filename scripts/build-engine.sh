@@ -30,7 +30,29 @@ s = p.read_text()
 old = '    if (!fRet)\n      continue;\n\n    // Store positions and velocities in object array.'
 new = '    if (!fRet) {\n      // South Node is derived below, not requested from Swiss Ephemeris.\n      if (i != oSou) ignore[i] = ignore2[i] = fTrue;\n      if (i == oNod) ignore[oSou] = ignore2[oSou] = fTrue;\n      continue;\n    }\n\n    // Store positions and velocities in object array.'
 assert old in s, 'Astrolog source changed: inspect ephemeris failure handling'
-p.write_text(s.replace(old, new, 1))
+s = s.replace(old, new, 1)
+# The Swiss fixed-star API signals failed lookup with a negative return code.
+# Upstream's standard-star loop did not test it (zero/old coordinates could
+# otherwise be emitted as if calculated). Preserve the matrix implementation.
+s = s.replace('#include "astrolog.h"', '#include "astrolog.h"\n#include <cmath>', 1)
+old_star = '    swe_fixstar2(sz, jd, iflag, xx, serr);\n    if (!fInitBright) {'
+new_star = ('    if (swe_fixstar2(sz, jd, iflag, xx, serr) < 0 ||\n'
+            '        !std::isfinite(xx[0]) || !std::isfinite(xx[1]) || !std::isfinite(xx[3])) {\n'
+            '      if (fInitBright) {\n'
+            '        rStarBrightDef[i] = rStarBright[i] = rStarNot;\n'
+            '        rStarBrightDistDef[i] = 0.0;\n'
+            '      } else ignore[oNorm+i] = ignore2[oNorm+i] = fTrue;\n'
+            '      continue;\n'
+            '    }\n'
+            '    if (!fInitBright) {')
+assert s.count(old_star) == 1, 'Astrolog fixed-star computation changed'
+s = s.replace(old_star, new_star, 1)
+old_mag = '      swe_fixstar2_mag(sz, &mag, serr);\n      rStarBrightDef[i] = rStarBright[i] = mag;'
+new_mag = ('      if (swe_fixstar2_mag(sz, &mag, serr) < 0 || !std::isfinite(mag))\n'
+           '        mag = rStarNot;\n'
+           '      rStarBrightDef[i] = rStarBright[i] = mag;')
+assert s.count(old_mag) == 1, 'Astrolog fixed-star magnitude computation changed'
+p.write_text(s.replace(old_mag, new_mag, 1))
 PY
 # Serialize genuine transit-search results using an opt-in bridge callback.
 # Do not alter the committed upstream distribution or ordinary report output.

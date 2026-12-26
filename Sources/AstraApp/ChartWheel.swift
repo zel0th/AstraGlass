@@ -34,7 +34,10 @@ struct ChartWheel: View {
     }
 
     private var asc: Double { snapshot.ascendant ?? snapshot.houseCusps.first ?? 0 }
-    private var visiblePlanets: [PlanetPosition] { snapshot.positions }
+    private var visiblePlanets: [PlanetPosition] { snapshot.positions.filter { !$0.isFixedStar } }
+    private var visibleStars: [PlanetPosition] { snapshot.positions.filter(\.isFixedStar) }
+    private var secondaryPlanets: [PlanetPosition] { secondarySnapshot?.positions.filter { !$0.isFixedStar } ?? [] }
+    private var secondaryStars: [PlanetPosition] { secondarySnapshot?.positions.filter(\.isFixedStar) ?? [] }
     private var positionsByID: [Int: PlanetPosition] {
         Dictionary(snapshot.positions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
@@ -52,8 +55,12 @@ struct ChartWheel: View {
             let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
             let diameter = min(geometry.size.width, geometry.size.height)
             let radius = max(1, diameter * 0.452)
-            let markers = ChartWheelGeometry.planetMarkers(positions: visiblePlanets, asc: asc, radius: radius, center: center, comparison: isComparison)
-            let secondaryMarkers = ChartWheelGeometry.planetMarkers(positions: secondarySnapshot?.positions ?? [], asc: asc, radius: radius, center: center, secondary: true, comparison: isComparison)
+            let planets = ChartWheelGeometry.planetMarkers(positions: visiblePlanets, asc: asc, radius: radius, center: center, comparison: isComparison)
+            let firstStars = ChartWheelGeometry.starMarkers(positions: visibleStars, asc: asc, radius: radius, center: center, comparison: isComparison)
+            let markers = planets.merging(firstStars) { first, _ in first }
+            let otherPlanets = ChartWheelGeometry.planetMarkers(positions: secondaryPlanets, asc: asc, radius: radius, center: center, secondary: true, comparison: isComparison)
+            let otherStars = ChartWheelGeometry.starMarkers(positions: secondaryStars, asc: asc, radius: radius, center: center, secondary: true, comparison: isComparison)
+            let secondaryMarkers = otherPlanets.merging(otherStars) { first, _ in first }
             ZStack {
                 Canvas { context, _ in
                     drawWheel(context: &context, center: center, radius: radius, markers: markers, secondaryMarkers: secondaryMarkers)
@@ -103,9 +110,11 @@ struct ChartWheel: View {
                     zodiacButton(sign, radius: radius, center: center)
                 }
 
-                planetButtons(visiblePlanets, markers: markers, labelScale: isComparison ? max(0.8, radius / 262) : ChartWheelGeometry.natalGlyphScale(radius), secondary: false)
-                if let secondarySnapshot {
-                    planetButtons(secondarySnapshot.positions, markers: secondaryMarkers, labelScale: isComparison ? max(0.8, radius / 262) : ChartWheelGeometry.natalGlyphScale(radius), secondary: true)
+                starButtons(visibleStars, markers: firstStars, radius: radius, secondary: false)
+                starButtons(secondaryStars, markers: otherStars, radius: radius, secondary: true)
+                planetButtons(visiblePlanets, markers: planets, labelScale: isComparison ? max(0.8, radius / 262) : ChartWheelGeometry.natalGlyphScale(radius), secondary: false)
+                if secondarySnapshot != nil {
+                    planetButtons(secondaryPlanets, markers: otherPlanets, labelScale: max(0.8, radius / 262), secondary: true)
                 }
             }
         }
@@ -212,8 +221,10 @@ struct ChartWheel: View {
             }
         }
         drawLeaders(context: &context, planets: visiblePlanets, markers: markers, radius: radius, center: center, secondary: false)
-        if let secondarySnapshot {
-            drawLeaders(context: &context, planets: secondarySnapshot.positions, markers: secondaryMarkers, radius: radius, center: center, secondary: true)
+        drawStarLeaders(context: &context, stars: visibleStars, markers: markers, radius: radius, center: center, secondary: false)
+        if secondarySnapshot != nil {
+            drawLeaders(context: &context, planets: secondaryPlanets, markers: secondaryMarkers, radius: radius, center: center, secondary: true)
+            drawStarLeaders(context: &context, stars: secondaryStars, markers: secondaryMarkers, radius: radius, center: center, secondary: true)
         }
     }
 
@@ -237,6 +248,42 @@ struct ChartWheel: View {
             let dot = Path(ellipseIn: CGRect(x: anchor.x-1.7, y: anchor.y-1.7, width: 3.4, height: 3.4))
             if secondary { context.stroke(dot, with: .color(AstroStyle.objectColor(planet.id)), lineWidth: 0.8) }
             else { context.fill(dot, with: .color(AstroStyle.objectColor(planet.id))) }
+        }
+    }
+
+    private func drawStarLeaders(context: inout GraphicsContext, stars: [PlanetPosition], markers: [Int: CGPoint], radius: CGFloat, center: CGPoint, secondary: Bool) {
+        // Unlike planet leaders, the exact star longitude is marked close to
+        // its compact lane, not with 50 extra spokes in the central aspect field.
+        let lane = comparisonStarLane(secondary: secondary)
+        for star in stars {
+            guard let marker = markers[star.id] else { continue }
+            let anchor = point(star.longitude, radius: radius * (lane + 0.016), center: center)
+            var leader = Path(); leader.move(to: anchor); leader.addLine(to: marker)
+            context.stroke(leader, with: .color(AstroStyle.objectColor(star.id).opacity(0.55)), lineWidth: 0.5)
+            let dot = Path(ellipseIn: CGRect(x: anchor.x-1, y: anchor.y-1, width: 2, height: 2))
+            context.fill(dot, with: .color(AstroStyle.objectColor(star.id)))
+        }
+    }
+    private func comparisonStarLane(secondary: Bool) -> CGFloat { ChartWheelGeometry.starMarkerLane(secondary: secondary, comparison: isComparison) }
+
+    private func starButtons(_ stars: [PlanetPosition], markers: [Int: CGPoint], radius: CGFloat, secondary: Bool) -> some View {
+        let size = max(6, min(10, radius * 0.030))
+        return ForEach(stars) { star in
+            let selected = secondary ? selectedSecondaryPlanet == star.id : selectedPlanet == star.id
+            if let marker = markers[star.id] {
+                Button { if secondary { selectSecondary(star.id) } else { select(star.id) } } label: {
+                    Image(systemName: FixedStarCatalog.definition(star.id)?.isSpecialPoint == true ? "scope" : (secondary ? "star" : "star.fill"))
+                        .font(.system(size: selected ? size + 2 : size, weight: .medium))
+                        .foregroundStyle(AstroStyle.objectColor(star.id))
+                        .frame(width: max(9, size + 3), height: max(9, size + 3))
+                        .background(selected ? AstroStyle.objectColor(star.id).opacity(0.18) : Color.clear, in: Circle())
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).position(marker)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .help(planetDescription(star, secondary: secondary))
+                    .accessibilityLabel(planetDescription(star, secondary: secondary))
+                    .accessibilityHint(L10n.text("Открыть сведения о звезде"))
+            }
         }
     }
 
@@ -273,6 +320,12 @@ struct ChartWheel: View {
             guard let from = markers[aspect.first],
                   let to = (isComparison ? secondaryMarkers : markers)[aspect.second] else { return nil }
             let scale = isComparison ? max(0.8, radius / 262) : ChartWheelGeometry.natalGlyphScale(radius)
+            let starPair = FixedStarCatalog.contains(aspect.first) || FixedStarCatalog.contains(aspect.second)
+            if starPair {
+                // Reach the tiny star marker rather than consuming the entire
+                // short star-body segment with the large planet glyph inset.
+                return ChartWheelGeometry.conjunctionSegment(from, to, inset: 4 * scale)
+            }
             return ChartWheelGeometry.conjunctionSegment(from, to, inset: 9 * scale)
         }
         guard let first = positionsByID[aspect.first], let second = (secondaryPositions ?? positionsByID)[aspect.second] else { return nil }

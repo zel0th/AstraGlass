@@ -28,12 +28,16 @@ enum AstroStyle {
         case 11, 13: return .teal     // Chiron, Pallas
         case 14, 18, 20: return .purple // Juno, Lilith, Vertex
         case 16, 17: return Color(red: 0, green: 127.0 / 255, blue: 127.0 / 255) // Astrolog DkCyan
+        case 84...133: return .orange
         default: return .secondary
         }
     }
-    static func name(_ id: Int) -> String { planetNames.indices.contains(id) ? planetNames[id] : L10n.text("Объект \(id)", "Object \(id)") }
+    static func name(_ id: Int) -> String {
+        if let star = FixedStarCatalog.definition(id) { return star.name }
+        return planetNames.indices.contains(id) ? planetNames[id] : L10n.text("Объект \(id)", "Object \(id)")
+    }
     static func glyph(_ id: Int) -> String {
-        return planetGlyphs.indices.contains(id) ? planetGlyphs[id] : "\(id)"
+        return FixedStarCatalog.contains(id) ? "★" : (planetGlyphs.indices.contains(id) ? planetGlyphs[id] : "\(id)")
     }
     private static let registeredSymbolFont: String = {
         if let url = Bundle.main.url(forResource: "AstraGlassAstrology", withExtension: "ttf", subdirectory: "Fonts") {
@@ -74,10 +78,10 @@ enum AstroStyle {
 }
 
 enum AppSection: String, CaseIterable, Identifiable {
-    case savedCharts = "Мои карты", chart = "Карта", planets = "Планеты", aspects = "Аспекты", relationships = "Синастрия", transits = "Транзиты", reports = "Отчёты", graphics = "Графика", library = "Библиотека"
+    case savedCharts = "Мои карты", chart = "Карта", planets = "Планеты", stars = "Звёзды", aspects = "Аспекты", relationships = "Синастрия", transits = "Транзиты", reports = "Отчёты", graphics = "Графика", library = "Библиотека"
     var id: String { rawValue }
     var symbol: String {
-        switch self { case .savedCharts: return "tray.full"; case .chart: return "circle.hexagongrid"; case .planets: return "sparkles"; case .aspects: return "point.3.connected.trianglepath.dotted"; case .relationships: return "person.2"; case .transits: return "clock.arrow.circlepath"; case .reports: return "chart.xyaxis.line"; case .graphics: return "globe.europe.africa"; case .library: return "books.vertical" }
+        switch self { case .savedCharts: return "tray.full"; case .chart: return "circle.hexagongrid"; case .planets: return "sparkles"; case .stars: return "star"; case .aspects: return "point.3.connected.trianglepath.dotted"; case .relationships: return "person.2"; case .transits: return "clock.arrow.circlepath"; case .reports: return "chart.xyaxis.line"; case .graphics: return "globe.europe.africa"; case .library: return "books.vertical" }
     }
 }
 

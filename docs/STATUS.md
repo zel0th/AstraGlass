@@ -18,6 +18,13 @@ Updated 25 December 2026 (Moscow) · **chart inspector CI preview 0.3.13 (build 
 - Txt3 remains retired: hidden from settings, excluded by build whitelist and package validators; original kept only in PrivateCorpus.
 - Responsive ChartDashboardLayout, proportional glyph scaling, bottom summary strip; native chart inspector ideal 460, other sections 800, resizable 360–1200.
 
+## Native fixed-star research and optional chart layer (staged, not released)
+- Independent Research → Stars table. Astrolog 8.00's 50 standard catalog entries (IDs 84–133, including three special objects), actual per-chart ecliptic longitude/latitude, house, apparent magnitude or unknown; missing catalog entries are explicitly unavailable, not zero positions.
+- Default conjunctions with enabled planets/points only (ecliptic longitude, 1° orb adjustable 0.1–3°); separate searchable/sortable all-positions mode. Settings opt in to distinct selectable star layer; legacy preferences remain off. Native natal and comparison wheels render compact clickable star markers without recalculating planet placement. Planet distribution remains independent. Legacy engine textual reports, graphics and monthly transit search retain previous options.
+- No star passages are included in the repository. Existing connected author library has no explicit fixed-star sections; show missing interpretation honestly. Future library files may provide exact `star:<id>` or `star-conjunction:<minID>:<maxID>` bindings. No generic fallback.
+- Linux: actual bridge 50/50; missing-star fixture rejects 48 unavailable objects, retains 2 real Swiss Ephemeris built-ins; legacy graphics 7/7, transit bridge 5/5, Swift core 19/19, 325 RU/EN keys, all Swift files parsed. Native workspace and resource tests added but not executed on Linux.
+- Native acceptance: build/test/workspace/resource/PDF on macOS only once prior CI completes; verify RU/EN settings and restart persistence, research modes and selected rows, missing interpretation, 0/1/50 selected entries, natal/synastry/transit marker density at minimum and maximized sizes, PDF output and keyboard selection. No public release before native checks.
+
 ## Compact chart inspector milestone (0.3.13, not released)
 - Baseline is the green native CI preview 0.3.12, commit 295f03852018a66fa10cace4ca5223c5f1716461; stable main/release unchanged.
 - Native natal chart inspector only: current filtered snapshot and matching input metadata, selectable cusps and objects, longitude/latitude/motion, visible-object element/modality/polarity/house-quality totals. Includes enabled calculated points, excludes invalid/hidden/unavailable positions; not a claim of identical Astrolog legacy counts.

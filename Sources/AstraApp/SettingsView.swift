@@ -15,6 +15,7 @@ struct SettingsView: View {
         TabView {
             general.tabItem { Label(L10n.text("Основные", "General"), systemImage: "gearshape") }
             objects.tabItem { Label(L10n.text("Планеты и точки", "Planets & points"), systemImage: "sparkles") }
+            stars.tabItem { Label(L10n.text("Звёзды"), systemImage: "star") }
             aspects.tabItem { Label(L10n.text("Аспекты", "Aspects"), systemImage: "point.3.connected.trianglepath.dotted") }
         }
         .padding(20)
@@ -117,6 +118,43 @@ struct SettingsView: View {
             Button(L10n.text("Основные планеты и узлы", "Main planets and lunar nodes")) {
                 model.preferences.enabledObjects = ChartPreferences.defaults.enabledObjects
             }
+        }.padding(24)
+    }
+
+    private var stars: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Toggle(L10n.text("Показывать звёзды на карте"), isOn: Binding(get: { model.preferences.showsFixedStars }, set: { enabled in
+                var value = model.preferences; value.showsFixedStars = enabled; model.preferences = value
+            }))
+            Text(L10n.text("Выберите отдельные объекты или весь стандартный каталог. Раздел «Звёзды» рассчитывает все 50 независимо от этой настройки.",
+                           "Choose individual entries or the full standard catalog. The Stars research section calculates all 50 independently of this setting."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Stepper(value: Binding(get: { FixedStarCatalog.normalizedOrb(model.preferences.starOrb) }, set: { orb in
+                    var value = model.preferences; value.starOrb = FixedStarCatalog.normalizedOrb((orb * 10).rounded() / 10); model.preferences = value
+                }), in: 0.1...3.0, step: 0.1) {
+                    Text(String(format: L10n.text("Орбис соединений со звёздами: %.1f°", "Star conjunction orb: %.1f°"), model.preferences.starOrb))
+                        .monospacedDigit()
+                }.fixedSize()
+                Spacer()
+                Button(L10n.text("Все", "All")) { var value = model.preferences; value.enabledStars = FixedStarCatalog.ids; model.preferences = value }
+                Button(L10n.text("Ни одного", "None")) { var value = model.preferences; value.enabledStars = []; model.preferences = value }
+            }
+            Divider()
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 3), alignment: .leading, spacing: 11) {
+                    ForEach(FixedStarCatalog.entries) { star in
+                        Toggle(isOn: Binding(get: { model.preferences.enabledStars.contains(star.id) }, set: { enabled in
+                            var value = model.preferences
+                            if enabled { value.enabledStars.insert(star.id) } else { value.enabledStars.remove(star.id) }
+                            model.preferences = value
+                        })) { Text(star.name).lineLimit(2) }.toggleStyle(.checkbox)
+                    }
+                }.padding(.vertical, 4)
+            }
+            Text(L10n.text("На нативной карте учитываются только соединения звезда–планета или точка. Соединения можно отключить в настройках аспектов.",
+                           "The native chart includes only star–planet or point conjunctions. Disable conjunctions in Aspect settings if desired."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }.padding(24)
     }
 

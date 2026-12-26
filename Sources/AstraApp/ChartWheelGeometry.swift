@@ -64,6 +64,32 @@ enum ChartWheelGeometry {
         return placed
     }
 
+    /// The optional star layer never participates in planet label placement.
+    /// A compact, separate lane uses small marker collision spacing, with exact
+    /// longitude preserved by the short leader to the house-ring anchor.
+    static func starMarkers(positions: [PlanetPosition], asc: Double, radius: CGFloat, center: CGPoint,
+                            secondary: Bool = false, comparison: Bool = false) -> [Int: CGPoint] {
+        let lane = radius * starMarkerLane(secondary: secondary, comparison: comparison)
+        let spacing = max(7, radius * 0.035)
+        var result: [Int: CGPoint] = [:]
+        for star in positions.filter(\.isFixedStar).sorted(by: {
+            $0.longitude == $1.longitude ? $0.id < $1.id : $0.longitude < $1.longitude
+        }) {
+            let locations = stride(from: 0.0, through: 180.0, by: 1.5).flatMap { offset in
+                (offset == 0 ? [0.0] : [offset, -offset]).map { point(star.longitude + $0, asc: asc, radius: lane, center: center) }
+            }
+            let nearest: (CGPoint) -> CGFloat = { candidate in
+                result.values.map { hypot($0.x - candidate.x, $0.y - candidate.y) }.min() ?? .greatestFiniteMagnitude
+            }
+            result[star.id] = locations.first { nearest($0) >= spacing } ?? locations.max { nearest($0) < nearest($1) }
+        }
+        return result
+    }
+
+    static func starMarkerLane(secondary: Bool, comparison: Bool) -> CGFloat {
+        comparison ? (secondary ? 0.49 : 0.655) : 0.49
+    }
+
     static let natalMarkerLane: CGFloat = 0.605
 
     static func natalGlyphScale(_ radius: CGFloat) -> CGFloat {
