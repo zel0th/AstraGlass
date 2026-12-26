@@ -1,5 +1,21 @@
 # AstraGlass
 
+**Текущая проверенная предварительная версия / Current verified preview: 0.3.13** · Apple Silicon · macOS 27+
+
+[Скачать / Download release v0.3.13](https://github.com/zel0th/AstraGlass/releases/tag/v0.3.13) · [Исходники этой сборки / Exact release source](https://github.com/zel0th/AstraGlass/tree/9408485479c141730b3982b5a72709e85a402f5e)
+
+Нативный интерфейс Astrolog 8.0: натальные карты, синастрия, транзиты, графика и отчёты, компактная сворачиваемая панель данных карты и аспектов с трактовками из собственной локальной библиотеки.
+
+Native Astrolog 8.0 interface for natal charts, synastry, transits, graphics and reports, with a collapsible chart-data and aspect inspector and a local interpretation library.
+
+Пользовательские книги трактовок не включены. Проект в целом AGPL-3.0-or-later; независимый оригинальный код дополнительно под MIT — [LICENSE-MIT](LICENSE-MIT). / Personal interpretation books are not bundled; combined project AGPL-3.0-or-later, independently authored portions additionally MIT.
+
+Распакуйте архив (или откройте DMG, если он предусмотрен выпуском) и перенесите `AstraGlass.app` в «Программы». Сборка подписана ad hoc, без нотариализации Apple. / Unpack the archive (or open the DMG if supplied) and move the application to Applications. Ad-hoc signed, not Apple-notarized.
+
+## Документация предыдущей версии / Previous-version documentation
+
+Ниже сохранена документация предыдущего состояния основной ветки. Номера версий и ссылки в ней относятся к прежним выпускам. / The documentation below preserves the earlier main-branch state; its version numbers and links refer to earlier releases.
+
 Приложение **AstraGlass 0.3.11** для macOS 27 (Apple silicon). [Скачать DMG и ZIP](https://github.com/zel0th/AstraGlass/releases/tag/v0.3.11) · [Изменения и проверки](docs/RELEASE-0.3.11.md). Откройте DMG и перетащите AstraGlass в «Программы». Astrolog 8.0 уже встроен в приложение; отдельная установка не нужна.
 
 Нативное приложение для **macOS 27 и Apple silicon**: расчёты Astrolog 8.0, интерфейс SwiftUI с системными элементами Liquid Glass и поддержка локальной библиотеки трактовок Авессалома Подводного.
