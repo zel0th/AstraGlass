@@ -116,6 +116,10 @@ struct SourcePassageView: View {
                 Button { expanded.toggle() } label: { Image(systemName: expanded ? "chevron.up" : "chevron.down") }.buttonStyle(.plain).help(expanded ? L10n.text("Свернуть текст") : L10n.text("Развернуть текст"))
             }
             if expanded {
+                if record.id.hasPrefix("robson1923-") {
+                    Text(L10n.text("Исторический астрологический текст 1923 года. Не медицинская рекомендация и не научно подтверждённый прогноз.", "Historical astrological text from 1923. Not medical advice or a scientifically validated prediction."))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Text(record.body).font(.system(size: 14, design: .serif)).lineSpacing(5).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 Text(record.sourceTitle).font(.caption).foregroundStyle(.secondary)
                 Text(record.source + " · " + record.sourceRange).font(.system(size: 10)).foregroundStyle(.tertiary).textSelection(.enabled)

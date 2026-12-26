@@ -33,8 +33,14 @@ for zone, data in {
 for name in ['Engine/atlas.as', 'Engine/timezone.as', 'Engine/astrolog.as',
              'Engine/ephem/seas_18.se1', 'Engine/ephem/LICENSE-Swiss-Ephemeris.txt',
              'Fonts/AstraGlassAstrology.ttf', 'Fonts/LICENSE-Astronomicon.txt', 'Fonts/DejaVuSans.ttf', 'Fonts/LICENSE-DejaVu.txt',
-             'en.lproj/Localizable.strings', 'ru.lproj/Localizable.strings']:
+             'en.lproj/Localizable.strings', 'ru.lproj/Localizable.strings', 'Robson1923.json']:
     assert (resources / name).is_file(), 'Missing resource: ' + name
+
+robson = resources / 'Robson1923.json'
+expected = Path(__file__).resolve().parents[1] / 'Resources/Robson1923.json'
+assert hashlib.sha256(robson.read_bytes()).digest() == hashlib.sha256(expected.read_bytes()).digest(), 'Bundled Robson index changed'
+robson_data = json.loads(robson.read_text())
+assert len(robson_data['records']) == 333 and robson_data['sources'][0]['publicationYear'] == 1923
 
 assert hashlib.sha256((resources / 'Engine/ephem/seas_18.se1').read_bytes()).hexdigest() == (
     '911a60ed2d706049dab426c03ebc58978fbef20ffd22f9ad957daa2a721e7d89'), 'Bundled asteroid ephemeris changed'

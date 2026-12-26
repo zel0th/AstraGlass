@@ -59,6 +59,7 @@ final class WorkspaceModel: ObservableObject {
         }
     }
     @Published var library: InterpretationLibrary?
+    @Published private(set) var robsonLibrary: InterpretationLibrary?
     @Published private(set) var interpretationPack: InterpretationPack = .podvodny
     @Published private(set) var savedCharts: [StoredChart] = []
     private(set) var currentChartID: UUID?
@@ -133,9 +134,11 @@ final class WorkspaceModel: ObservableObject {
     private var reportTask: Task<Void, Never>?
     private var graphicTask: Task<Void, Never>?
 
-    init(engine: AstrologEngine = AstrologEngine(), databaseURL: URL = ChartDatabase.defaultURL) {
+    init(engine: AstrologEngine = AstrologEngine(), databaseURL: URL = ChartDatabase.defaultURL,
+         robsonURL: URL? = InterpretationPack.robson.url) {
         self.engine = engine
         self.chartDatabase = ChartDatabase(url: databaseURL)
+        if let robsonURL { robsonLibrary = try? InterpretationLibrary(url: robsonURL) }
         let preferred = UserDefaults.standard.string(forKey: "interpretationPack").flatMap { InterpretationPack(rawValue: $0) }
         let bundledURL = InterpretationPack.podvodny.url
         if let bundledURL {
@@ -147,7 +150,7 @@ final class WorkspaceModel: ObservableObject {
             }
         }
         let available = InterpretationPack.available
-        let preferenceOrder: [InterpretationPack?] = [preferred, .custom, .podvodny]
+        let preferenceOrder: [InterpretationPack?] = [preferred, .custom, .podvodny, .robson]
         let candidates = preferenceOrder.compactMap { $0 }
         var attempted = Set<InterpretationPack>()
         for pack in candidates where available.contains(pack) && attempted.insert(pack).inserted {
@@ -298,24 +301,39 @@ final class WorkspaceModel: ObservableObject {
         selectedSign = sign; selectedHouse = nil; comparisonPlanet = nil; comparisonAspect = nil; showInspector = true
     }
     var inspectorCusps: [Double]? { comparisonIsVisible ? comparison?.primary.houseCusps : snapshot?.houseCusps }
+    private func positionPassages(_ position: PlanetPosition) -> [InterpretationRecord] {
+        InterpretationLibrary.chartPosition(position, selected: library, fixedStars: robsonLibrary)
+    }
+    private func aspectPassages(_ aspect: ChartAspect) -> [InterpretationRecord] {
+        InterpretationLibrary.chartAspect(aspect, selected: library, fixedStars: robsonLibrary)
+    }
+    var hasRelevantLibrary: Bool {
+        if library != nil { return true }
+        if selectedPosition?.isFixedStar == true || comparisonPosition?.isFixedStar == true { return robsonLibrary != nil }
+        if let aspect = inspectedAspect, FixedStarCatalog.contains(aspect.first) || FixedStarCatalog.contains(aspect.second) {
+            return robsonLibrary != nil
+        }
+        return false
+    }
     var relevantPassages: [InterpretationRecord] {
-        guard let library else { return [] }
         if let selectedRecord, section == .library { return [selectedRecord] }
         if section == .stars {
-            if let aspect = selectedStudyConjunction { return library.forAspect(first: aspect.first, second: aspect.second, angle: aspect.angle) }
-            if let star = selectedPosition { return library.forPlanet(id: star.id, sign: star.sign, house: star.house) }
+            if let aspect = selectedStudyConjunction { return aspectPassages(aspect) }
+            if let star = selectedPosition { return positionPassages(star) }
             return []
         }
-        if let selectedSign { return library.forSign(index: selectedSign) }
-        if let house = selectedHouse, let cusps = inspectorCusps, cusps.indices.contains(house - 1) { return library.forHouse(number: house, sign: AstroStyle.sign(cusps[house - 1])) }
+        if let selectedSign { return library?.forSign(index: selectedSign) ?? [] }
+        if let house = selectedHouse, let cusps = inspectorCusps, cusps.indices.contains(house - 1) {
+            return library?.forHouse(number: house, sign: AstroStyle.sign(cusps[house - 1])) ?? []
+        }
         if comparisonIsVisible {
-            if let aspect = comparisonAspect { return library.forAspect(first: aspect.first, second: aspect.second, angle: aspect.angle) }
-            if let planet = comparisonPosition { return library.forPlanet(id: planet.id, sign: planet.sign, house: planet.house) }
+            if let aspect = comparisonAspect { return aspectPassages(aspect) }
+            if let planet = comparisonPosition { return positionPassages(planet) }
             return []
         }
-        if let selectedAspect { return library.forAspect(first: selectedAspect.first, second: selectedAspect.second, angle: selectedAspect.angle) }
+        if let selectedAspect { return aspectPassages(selectedAspect) }
         guard let p = selectedPosition else { return [] }
-        return library.forPlanet(id: p.id, sign: p.sign, house: p.house)
+        return positionPassages(p)
     }
     var dateSummary: String { Self.dateSummary(for: input) }
     var secondaryDateSummary: String { Self.dateSummary(for: secondaryInput) }
@@ -953,12 +971,11 @@ final class WorkspaceModel: ObservableObject {
     }
 
     private func exportPassages(for chart: ChartSnapshot) -> [InterpretationRecord] {
-        guard let library else { return [] }
         var records: [InterpretationRecord] = []
-        for sign in Set(chart.positions.filter { !$0.isFixedStar }.map(\.sign)).sorted() { records += library.forSign(index: sign) }
-        for planet in chart.positions { records += library.forPlanet(id: planet.id, sign: planet.sign, house: planet.house) }
-        for (index, cusp) in chart.houseCusps.enumerated() { records += library.forHouse(number: index + 1, sign: AstroStyle.sign(cusp)) }
-        for aspect in chart.aspects { records += library.forAspect(first: aspect.first, second: aspect.second, angle: aspect.angle) }
+        for sign in Set(chart.positions.filter { !$0.isFixedStar }.map(\.sign)).sorted() { records += library?.forSign(index: sign) ?? [] }
+        for planet in chart.positions { records += positionPassages(planet) }
+        for (index, cusp) in chart.houseCusps.enumerated() { records += library?.forHouse(number: index + 1, sign: AstroStyle.sign(cusp)) ?? [] }
+        for aspect in chart.aspects { records += aspectPassages(aspect) }
         var seen = Set<String>()
         return records.filter { seen.insert($0.id).inserted }
     }

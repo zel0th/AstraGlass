@@ -335,6 +335,42 @@ private func distance(_ a: Double, _ b: Double) -> Double {
                     explicitStarLibrary.forAspect(first: 84, second: 1, angle: 0).map(\.id) == ["star-fixture"] &&
                     explicitStarLibrary.forAspect(first: 84, second: 1, angle: 90).isEmpty,
                     "Explicit future star bindings work, without generic interpretation fallback")
+        let robson = try InterpretationLibrary(url: root.appendingPathComponent("Resources/Robson1923.json"))
+        try require(robson.records.count == 333 && robson.sources.count == 1 && robson.sources[0].sectionCount == 333,
+                    "Bundled Robson public source must decode every verified Russian record")
+        try require(robson.search("Сириус").contains { $0.bindings == ["star:84"] } &&
+                    robson.forPlanet(id: 84, sign: 0, house: 1).count == 1 &&
+                    robson.forAspect(first: 1, second: 84, angle: 0).count == 1 &&
+                    robson.forAspect(first: 84, second: 1, angle: 0).count == 1,
+                    "Verified direct Sirius records work from library, star, and both aspect directions")
+        try require(robson.forAspect(first: 84, second: 1, angle: 90).isEmpty &&
+                    robson.forAspect(first: 20, second: 130, angle: 0).isEmpty &&
+                    robson.forPlanet(id: 130, sign: 0, house: 1).count == 1 &&
+                    robson.forPlanet(id: 20, sign: 0, house: 1).isEmpty &&
+                    robson.forPlanet(id: 133, sign: 0, house: 1).isEmpty,
+                    "No fabricated star, non-conjunction, or Vertex point matches")
+        try require(robson.forPlanet(id: 95, sign: 0, house: 1).first?.category == "Сведения об источнике" &&
+                    robson.forAspect(first: 1, second: 95, angle: 0).isEmpty &&
+                    robson.forAspect(first: 7, second: 95, angle: 0).count == 1 &&
+                    robson.forAspect(first: 1, second: 97, angle: 0).isEmpty,
+                    "Missing original pages are acknowledged; only fully legible independent conjunctions match")
+        try require(robson.forPlanet(id: 129, sign: 0, house: 1).count == 2 &&
+                    robson.forAspect(first: 1, second: 129, angle: 0).first?.title.contains("Плеяды (по Альционе)") == true,
+                    "Explicitly documented Pleiades group remains distinct from individual Alcyone")
+        let exactStar = stars.first { $0.id == 84 }!
+        let exactPlanet = defaultSelection.positions.first { $0.id == 1 }!
+        try require(InterpretationLibrary.chartPosition(exactStar, selected: russianLibrary, fixedStars: robson).count == 1 &&
+                    InterpretationLibrary.chartPosition(exactStar, selected: robson, fixedStars: robson).count == 1 &&
+                    InterpretationLibrary.chartPosition(exactPlanet, selected: russianLibrary, fixedStars: robson) ==
+                        russianLibrary.forPlanet(id: exactPlanet.id, sign: exactPlanet.sign, house: exactPlanet.house),
+                    "Supplementary source does not replace existing personalized corpus and is deduplicated")
+        let direct = ChartAspect(first: 1, second: 84, kind: 1, angle: 0, orb: 0)
+        try require(InterpretationLibrary.chartAspect(direct, selected: nil, fixedStars: robson).count == 1 &&
+                    InterpretationLibrary.chartAspect(direct, selected: robson, fixedStars: robson).count == 1 &&
+                    robson.records.first { $0.id.hasPrefix("robson1923-84-general") }?.sourceRange.contains("208") == true,
+                    "Star supplement works without private texts; printed page labels are preserved")
+        checked("Robson 1923: 333 verified records, exact source and direction, missing pages, Pleiades, separate non-overwriting star lookup")
+
         try writeLanguageFixture([english])
         do { _ = try InterpretationLibrary(url: fixtureURL); throw TestFailure(description: "English-only corpus must not import") }
         catch InterpretationError.invalidCorpus { }

@@ -35,6 +35,7 @@ cp "$ROOT/Upstream/Astrolog/license.htm" "$APP/Contents/Resources/Astrolog-Licen
 cp "$ROOT/Upstream/Astrolog/astrolog.htm" "$APP/Contents/Resources/Astrolog-Manual.htm"
 # Always remove stale private collections before selecting this build's resources.
 rm -f "$APP/Contents/Resources"/interpretations*.json
+cp "$ROOT/Resources/Robson1923.json" "$APP/Contents/Resources/"
 if [[ "$INCLUDE_CORPUS" == 1 ]]; then
   # Only the approved Podvodny collection ships in this version. Retired
   # indexes (including Txt3) must not reappear through a wildcard copy.

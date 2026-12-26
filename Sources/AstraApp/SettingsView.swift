@@ -74,7 +74,7 @@ struct SettingsView: View {
                         ForEach(InterpretationPack.available) { pack in Text(pack.title).tag(pack) }
                     }
                 }
-                Text(L10n.text("\(model.library?.records.count ?? 0) разделов из \(model.library?.sources.count ?? 0) источников. Выбранный набор используется в трактовках карты, библиотеке и PDF.", "\(model.library?.records.count ?? 0) sections from \(model.library?.sources.count ?? 0) sources. The selected collection is used in chart interpretations, the library and PDF."))
+                Text(L10n.text("\(model.library?.records.count ?? 0) разделов из \(model.library?.sources.count ?? 0) источников. Выбранный набор используется в трактовках карты, библиотеке и PDF. Точные описания звёзд из Робсона добавляются независимо от выбора.", "\(model.library?.records.count ?? 0) sections from \(model.library?.sources.count ?? 0) sources. The selected collection is used in chart interpretations, the library and PDF. Exact Robson star passages are included independently of the selection."))
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Text(L10n.text("Можно выбрать interpretations.json или прежнюю личную копию AstraGlass.app. Подключённые тексты хранятся отдельно от приложения и сохраняются при его замене.", "Choose interpretations.json or a previous personal AstraGlass.app. Connected texts are stored separately and remain available when you replace the app."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

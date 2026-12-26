@@ -1,12 +1,13 @@
 import Foundation
 
 public enum InterpretationPack: String, CaseIterable, Identifiable, Sendable {
-    case podvodny, custom
+    case podvodny, custom, robson
     public var id: String { rawValue }
     public var title: String {
         switch self {
         case .podvodny: return L10n.text("Подводный · Общая астрология", "Podvodny · General Astrology")
         case .custom: return L10n.text("Импортированная библиотека", "Imported library")
+        case .robson: return L10n.text("Вивиан Робсон · Неподвижные звёзды (1923)", "Vivian Robson · Fixed Stars (1923)")
         }
     }
     /// Uninstalled collections must never become selectable menu entries.
@@ -15,6 +16,7 @@ public enum InterpretationPack: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .podvodny: return Bundle.main.url(forResource: "interpretations", withExtension: "json")
         case .custom: return FileManager.default.fileExists(atPath: InterpretationLibrary.userCorpusURL.path) ? InterpretationLibrary.userCorpusURL : nil
+        case .robson: return Bundle.main.url(forResource: "Robson1923", withExtension: "json")
         }
     }
 }
@@ -48,8 +50,8 @@ public struct InterpretationRecord: Codable, Hashable, Sendable, Identifiable {
     public let bindings: [String]
 
     public var sourceRange: String {
-        let unit = id.hasPrefix("txt3-") ? L10n.text("строки", "lines") : L10n.text("абзацы", "paragraphs")
-        return "\(unit) \(paragraphStart)–\(paragraphEnd)"
+        let unit = id.hasPrefix("robson1923-") ? L10n.text("стр.", "pp.") : (id.hasPrefix("txt3-") ? L10n.text("строки", "lines") : L10n.text("абзацы", "paragraphs"))
+        return paragraphStart == paragraphEnd && id.hasPrefix("robson1923-") ? "\(unit) \(paragraphStart)" : "\(unit) \(paragraphStart)–\(paragraphEnd)"
     }
 
     public var sourceReference: String { "\(sourceTitle) · \(source) · \(sourceRange)" }
@@ -257,6 +259,30 @@ public struct InterpretationLibrary: Sendable {
         let supported = [0, 30, 36, 40, 45, 60, 72, 90, 108, 120, 135, 144, 150, 180]
         guard let exact = supported.first(where: { abs(Double($0) - angle) < 0.01 }) else { return [] }
         return lookup(["aspect-pair:\(exact):\(min(first, second)):\(max(first, second))", "aspect-planet:\(exact):\(first)", "aspect-planet:\(exact):\(second)", "aspect:\(exact)"])
+    }
+
+    /// Supplement only exact fixed-star bindings, without replacing the
+    /// active interpretation collection or touching its on-disk file.
+    public static func chartPosition(_ position: PlanetPosition, selected: InterpretationLibrary?,
+                                     fixedStars: InterpretationLibrary?) -> [InterpretationRecord] {
+        let regular = selected?.forPlanet(id: position.id, sign: position.sign, house: position.house) ?? []
+        guard position.isFixedStar else { return regular }
+        let additional = fixedStars?.forPlanet(id: position.id, sign: position.sign, house: position.house) ?? []
+        return distinct(regular + additional)
+    }
+
+    public static func chartAspect(_ aspect: ChartAspect, selected: InterpretationLibrary?,
+                                   fixedStars: InterpretationLibrary?) -> [InterpretationRecord] {
+        let regular = selected?.forAspect(first: aspect.first, second: aspect.second, angle: aspect.angle) ?? []
+        guard FixedStarCatalog.contains(aspect.first) != FixedStarCatalog.contains(aspect.second),
+              abs(aspect.angle) < 0.01 else { return regular }
+        let additional = fixedStars?.forAspect(first: aspect.first, second: aspect.second, angle: aspect.angle) ?? []
+        return distinct(regular + additional)
+    }
+
+    private static func distinct(_ records: [InterpretationRecord]) -> [InterpretationRecord] {
+        var seen = Set<String>()
+        return records.filter { seen.insert($0.id).inserted }
     }
 
     public func forHouse(number: Int, sign: Int) -> [InterpretationRecord] {

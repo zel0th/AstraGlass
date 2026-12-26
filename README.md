@@ -1,6 +1,6 @@
 # AstraGlass
 
-Текущая ветка: **AstraGlass 0.3.14 (сборка 18, CI preview)** для macOS 27 (Apple silicon). Нативный прогон ещё не завершён; не опубликована как релиз. Предыдущий проверенный выпуск: [0.3.13](https://github.com/zel0th/AstraGlass/releases/tag/v0.3.13). Откройте DMG и перетащите AstraGlass в «Программы». Astrolog 8.0 уже встроен в приложение; отдельная установка не нужна.
+Текущая ветка: **AstraGlass 0.3.15 (сборка 19, CI preview)** для macOS 27 (Apple silicon). Нативный прогон ещё не завершён; не опубликована как релиз. Предыдущий проверенный выпуск: [0.3.14](https://github.com/zel0th/AstraGlass/releases/tag/v0.3.14). Откройте DMG и перетащите AstraGlass в «Программы». Astrolog 8.0 уже встроен в приложение; отдельная установка не нужна.
 
 Нативное приложение для **macOS 27 и Apple silicon**: расчёты Astrolog 8.0, интерфейс SwiftUI с системными элементами Liquid Glass и поддержка локальной библиотеки трактовок Авессалома Подводного.
 
@@ -18,13 +18,21 @@ AstraGlass использует настоящий движок Astrolog, а н�
 - Поиск по локальным текстам без учёта регистра и е/ё, указание первоисточника каждого раздела, импорт пользовательского индекса.
 - Светлое, тёмное и системное оформление, изменяемые боковые панели, стандартные меню и сочетания клавиш.
 
-### 0.3.14 (CI preview)
+### 0.3.15 (CI preview)
+
+- Встроенная отдельная коллекция Вивиана Робсона по оригиналу 1923 года: 333 записи по 31 объекту Astrolog, включая 213 конкретных соединений, 2 примечания о пробелах скана и сложные исторические условия. Перевод специально подготовлен на русском языке; ссылки ведут к печатным страницам оригинала. [Источник и границы покрытия](docs/ROBSON-1923.md).
+- Точные звёздные трактовки доступны независимо от основной выбранной библиотеки. Пользовательские документы Подводного не заменяются и не публикуются. Сложные условия не активируются автоматически по одному соединению. Это исторические астрологические представления, не научные прогнозы. Нативный прогон новой сборки ещё необходим.
+
+English: a separate bundled Russian-language Robson 1923 collection provides 333 source-attributed records across 31 Astrolog catalog objects, including 213 exact conjunctions. It supplements the active library without replacing private Podvodny content. Native verification of this preview is pending.
+
+### 0.3.14 (published preview)
+
 
 - «Исследование → Звёзды»: 50 объектов стандартного каталога реального Astrolog, включая неподвижные звёзды и особые точки; соединения с выбранными планетами/точками, отдельный режим всех положений, поиск и сортировка.
 - Настройки карты: независимый звёздный слой, выбор объектов и орбис 0,1–3°, по умолчанию выключен. Отображаются только полученные от движка позиции, без фиктивных 0°. Недостающая величина обозначается явно.
-- Трактовки отображаются только из явно связанного пользовательского источника; тексты о звёздах не выдумываются. Нативные проверки macOS ещё необходимы.
+- Трактовки отображались только из явно связанного пользовательского источника; тексты о звёздах не выдумывались. [Нативная проверка macOS пройдена](https://github.com/zel0th/AstraGlass/actions/runs/51964936990).
 
-English: the Stars research view uses Astrolog's real 50-object standard catalog, with conjunctions to enabled planets/points, a positions view, search and sorting. The native chart has an independent, opt-in star layer and configurable orb. Missing data and unavailable interpretations remain explicit; native macOS verification is pending.
+English: the Stars research view uses Astrolog's real 50-object standard catalog, with conjunctions to enabled planets/points, a positions view, search and sorting. The native chart has an independent, opt-in star layer and configurable orb. Missing data and unavailable interpretations remained explicit; native macOS verification passed.
 
 ### 0.3.13
 

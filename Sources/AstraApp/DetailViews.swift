@@ -261,7 +261,7 @@ private struct InterpretationDetail: View {
             }.frame(maxWidth:.infinity,alignment:.leading).padding(23)
             Divider()
             let passages = model.relevantPassages
-            if model.library == nil {
+            if !model.hasRelevantLibrary {
                 ContentUnavailableView {
                     Label(L10n.text("Тексты не подключены", "Texts not connected"), systemImage: "text.book.closed")
                 } description: {
@@ -312,6 +312,11 @@ struct LibraryView: View {
             SectionHeading(eyebrow: L10n.text("Первоисточники"), title: model.interpretationPack.title, subtitle: L10n.text("Поиск по заголовкам и полному тексту выбранного набора.", "Search titles and full text in the selected collection."))
             HStack {
                 TextField(L10n.text("Планета, знак, дом или фраза"), text: $model.librarySearch).textFieldStyle(.roundedBorder)
+                if !InterpretationPack.available.isEmpty {
+                    Picker(L10n.text("Набор текстов", "Text collection"), selection: Binding(get: { model.interpretationPack }, set: { model.selectInterpretationPack($0); selectedID = nil })) {
+                        ForEach(InterpretationPack.available) { pack in Text(pack.title).tag(pack) }
+                    }.labelsHidden().frame(maxWidth: 250)
+                }
                 Picker(L10n.text("Раздел"),selection:$model.libraryCategory) { Text(L10n.text("Все")).tag("Все"); ForEach(model.library?.categories ?? [],id:\.self) { Text(L10n.text($0)).tag($0) } }.labelsHidden().frame(width:130)
             }
             List(model.libraryResults, selection: $selectedID) { record in

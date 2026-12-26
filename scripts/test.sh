@@ -5,6 +5,7 @@ mkdir -p "$ROOT/.build/tests" "$ROOT/.build/ModuleCache" "$ROOT/docs/validation"
 bash "$ROOT/scripts/build-engine.sh"
 python3 "$ROOT/Tests/TransitBridgeTests.py"
 python3 "$ROOT/Tests/FixedStarBridgeTests.py"
+python3 "$ROOT/Tests/RobsonCorpusTests.py"
 RESULT="core-tests.json"
 if [[ "$(uname -s)" != Darwin ]]; then RESULT="core-tests-linux.json"; fi
 swiftc -O -swift-version 6 -parse-as-library -module-cache-path "$ROOT/.build/ModuleCache" \

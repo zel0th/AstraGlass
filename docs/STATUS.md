@@ -18,6 +18,10 @@ Updated 25 December 2026 (Moscow) · **chart inspector CI preview 0.3.13 (build 
 - Txt3 remains retired: hidden from settings, excluded by build whitelist and package validators; original kept only in PrivateCorpus.
 - Responsive ChartDashboardLayout, proportional glyph scaling, bottom summary strip; native chart inspector ideal 460, other sections 800, resizable 360–1200.
 
+## Robson fixed-star historical collection (staged, not released)
+- Independent, Russian public-domain 1923 Cecil Palmer index: 333 verified entries, 31 of 50 catalog objects, 213 exact one-planet conjunctions. Printed pages, author and source SHA-256 retained. Missing printed pp.120/135 disclosed; conditional entries search-only, no invented text. Alcyone/Pleiades distinction, M31/Vertex distinction, historical warnings explicit.
+- Native library picker, automatic exact star supplement independent of active private corpus, no overwrite or generic substitution. Public and personal package carry only the explicitly whitelisted Robson resource in addition to preexisting private-corpus policy. Source audit: docs/ROBSON-1923.md. Native workspace test and package checks added; macOS GUI not yet tested.
+
 ## Native fixed-star research and optional chart layer (staged, not released)
 - Independent Research → Stars table. Astrolog 8.00's 50 standard catalog entries (IDs 84–133, including three special objects), actual per-chart ecliptic longitude/latitude, house, apparent magnitude or unknown; missing catalog entries are explicitly unavailable, not zero positions.
 - Default conjunctions with enabled planets/points only (ecliptic longitude, 1° orb adjustable 0.1–3°); separate searchable/sortable all-positions mode. Settings opt in to distinct selectable star layer; legacy preferences remain off. Native natal and comparison wheels render compact clickable star markers without recalculating planet placement. Planet distribution remains independent. Legacy engine textual reports, graphics and monthly transit search retain previous options.

@@ -454,6 +454,41 @@ struct WorkspaceTests {
         try require(model.displaySnapshot?.positions.allSatisfy { !$0.isFixedStar } == true, "Disabling layer restores chart")
     }
 
+    static func checkRobsonResearch(engine: AstrologEngine, folder: URL, root: URL) async throws {
+        let previous = UserDefaults.standard.object(forKey: "chartPreferences")
+        defer { UserDefaults.standard.set(previous, forKey: "chartPreferences") }
+        let model = WorkspaceModel(engine: engine, databaseURL: folder.appendingPathComponent("robson.json"),
+                                   robsonURL: root.appendingPathComponent("Resources/Robson1923.json"))
+        model.library = nil // Explicitly test without the user's private collection.
+        model.preferences = ChartPreferences(starOrb: 3)
+        model.input = ChartInput(year: 2000, month: 1, day: 1, hour: 12, utcOffset: 3, longitude: 37.6173, latitude: 55.7558)
+        model.calculate()
+        try await waitUntilFinished { model.isCalculating }
+        model.section = .stars
+        try await waitUntilFinished { model.starStudyIsRunning }
+        model.selectStudyStar(84)
+        try require(model.hasRelevantLibrary && model.relevantPassages.count == 1 &&
+                    model.relevantPassages[0].bindings == ["star:84"],
+                    "Real star selection opens Robson without an imported personal file")
+        model.selectStudyStar(133)
+        try require(model.hasRelevantLibrary && model.relevantPassages.isEmpty,
+                    "Unmatched object remains without interpretation")
+        guard let exact = model.starStudyConjunctions.first(where: {
+            !(model.robsonLibrary?.forAspect(first: $0.first, second: $0.second, angle: $0.angle).isEmpty ?? true)
+        }) else { throw WorkspaceTestFailure(description: "Real chart must contain a supported direct conjunction") }
+        model.selectStudyConjunction(exact)
+        try require(model.hasRelevantLibrary && model.relevantPassages.count == 1 &&
+                    model.relevantPassages[0].bindings.first?.hasPrefix("star-conjunction:") == true,
+                    "Actual research conjunction opens exact source passage")
+        model.library = model.robsonLibrary
+        try require(model.relevantPassages.count == 1, "Selecting the Robson library does not duplicate its automatic supplementary lookup")
+        model.section = .chart
+        model.selectPlanet(1)
+        try require(model.relevantPassages.isEmpty, "Robson is not substituted for ordinary planetary descriptions")
+        model.preferences = .defaults
+        try await waitUntilFinished { model.isCalculating }
+    }
+
     static func main() async {
         do {
             let root = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? FileManager.default.currentDirectoryPath)
@@ -487,6 +522,8 @@ struct WorkspaceTests {
 
             try await checkFixedStarResearch(engine: engine, folder: dbFolder)
             checks.append("Fixed-star research, native wheel preferences, separate tally, and stale-data rejection")
+            try await checkRobsonResearch(engine: engine, folder: dbFolder, root: root)
+            checks.append("Robson supplement follows real research selections and independent private collection")
 
             let model = WorkspaceModel(engine: engine, databaseURL: dbFolder.appendingPathComponent("workspace.json"))
             model.errorMessage = nil // Bundled books are optional in this headless harness.

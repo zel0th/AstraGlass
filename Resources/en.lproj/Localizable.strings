@@ -327,3 +327,9 @@
 "Орбис" = "Orb";
 "Широта" = "Latitude";
 "Величина" = "Magnitude";
+
+/* Robson public-domain source categories */
+"Соединения со звёздами" = "Star conjunctions";
+"Особые условия" = "Special conditions";
+"Исторические примеры" = "Historical examples";
+"Сведения об источнике" = "Source notes";

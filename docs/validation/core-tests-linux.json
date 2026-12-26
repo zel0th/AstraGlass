@@ -17,12 +17,13 @@
     "Aspect, grid, midpoint, and help reports execute",
     "All eleven Astrolog graphics presets produce nonempty bitmaps with valid headers; AppKit decoding not tested on Linux",
     "Concurrent requests remain isolated",
+    "Robson 1923: 333 verified records, exact source and direction, missing pages, Pleiades, separate non-overwriting star lookup",
     "Russian-only interpretations, all lookup paths, search and rejection of English-only imports",
     "Interpretation index survives app replacement; restore, non-overwriting migration and invalid-import rollback"
   ],
   "engine": "Astrolog 8.00",
   "failed": 0,
-  "passed": 19,
+  "passed": 20,
   "platform": "Debian GNU/Linux 13 (trixie)",
-  "timestamp": "2026-12-26T14:46:51Z"
+  "timestamp": "2026-12-26T15:42:40Z"
 }
