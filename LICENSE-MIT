@@ -1,3 +1,9 @@
+Scope of this additional permission / Область дополнительного разрешения
+
+This MIT grant applies only to independently authored original portions of AstraGlass code and documentation for which zel0th holds copyright, including such portions in previously published versions. It does not apply to third-party code, derivative portions, data, fonts or literary texts. The complete distributed AstraGlass project with the bundled engine remains subject to AGPL-3.0-or-later (see LICENSE). All third-party notices and conditions remain unchanged.
+
+Дополнительное разрешение MIT относится только к самостоятельным оригинальным частям кода и документации, права на которые принадлежат zel0th, в том числе в ранее опубликованных версиях. Оно не распространяется на сторонний код, производные части, данные, шрифты и авторские тексты. Распространяемый проект со встроенным движком сохраняет AGPL-3.0-or-later (см. LICENSE), а условия сторонних лицензий не меняются.
+
 MIT License
 
 Copyright (c) 2026 zel0th
