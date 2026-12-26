@@ -1,0 +1,66 @@
+name: Publish verified AstraGlass 0.3.14 preview
+on:
+  push:
+    branches: [codex/publish-0314]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'zel0th/AstraGlass' && github.ref == 'refs/heads/codex/publish-0314'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require exact successful native build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/zel0th/AstraGlass/actions/runs/51964936990 | jq -e '.head_sha == "a8f790f5639f5850d66014b21a23ee0ec25eb771" and .conclusion == "success"'
+          gh api repos/zel0th/AstraGlass/actions/runs/51964936990/jobs | jq -e '([.jobs[] | select(.id == 160666408755 and .name == "build" and .conclusion == "success")] | length == 1)'
+          gh api repos/zel0th/AstraGlass/actions/artifacts/17918309311 | jq -e '.workflow_run.head_sha == "a8f790f5639f5850d66014b21a23ee0ec25eb771" and .digest == "sha256:c4773ed299fcc0b2834ca07d7beacc63a906ec5aafdb16fe2f229c59716c6543" and .expired == false'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: astraglass-preview-0.3.14
+          run-id: 51964936990
+          github-token: ${{ github.token }}
+          path: release
+      - name: Verify and publish exact package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd release
+          test "$(stat -c '%s' AstraGlass-0.3.14-macOS-arm64.dmg)" = 6949595
+          test "$(stat -c '%s' AstraGlass-0.3.14-macOS-arm64.zip)" = 5943966
+          test "$(stat -c '%s' AstraGlass-0.3.14-source.zip)" = 4403629
+          printf '%s  %s\n' cc8227f9b26b7c57a5b675d34856ddbcf06b1dbddc62ac6b4af2ca7ed367f0c1 AstraGlass-0.3.14-macOS-arm64.dmg 8b7e31fb7720d4405aeb09520825dd878ffe947cd2c1d8e9c8e5e867cf706c6a AstraGlass-0.3.14-macOS-arm64.zip 2d551b348faaaa198210fa9320195cc0c8efbc0ec7a3975f77c2e035249f46e1 AstraGlass-0.3.14-source.zip | sha256sum -c -
+          sha256sum -c SHA256SUMS
+          unzip -tq AstraGlass-0.3.14-macOS-arm64.zip
+          unzip -tq AstraGlass-0.3.14-source.zip
+          if gh release view v0.3.14 --repo zel0th/AstraGlass >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite"; exit 1
+          fi
+          if gh api repos/zel0th/AstraGlass/git/ref/tags/v0.3.14 > tag.json 2>/dev/null; then
+            jq -e '.object.sha == "a8f790f5639f5850d66014b21a23ee0ec25eb771"' tag.json
+          fi
+          cat > notes.md <<'END_NOTES'
+          ## Русский
+          - Новая вкладка «Исследование → Звёзды»: 50 объектов каталога Astrolog 8.0, фильтр соединений с включёнными планетами/точками, все положения, поиск и сортировка.
+          - Независимый звёздный слой карты, выбор отдельных объектов, орбис 0,1–3° (по умолчанию 1°). Слой выключен по умолчанию.
+          - Недоступные позиции и звёздные величины явно обозначаются; не подставляются фиктивные координаты. Трактовки только из явно связанного пользовательского источника.
+          - Прежние положения планет, настройки, отчёты, синастрия и транзиты сохранены. Пользовательские книги не входят в пакет.
+
+          ## English
+          - Native Stars research view with Astrolog's real 50-object standard catalog, conjunction filtering, positions, search and sorting.
+          - Independent opt-in chart layer, object selection and configurable orb (0.1–3°, default 1°).
+          - Unavailable positions and magnitudes remain explicit. Star-specific interpretations require a matching local user source; no private books are distributed.
+          - Existing chart, reports, synastry and transit behavior preserved.
+
+          ## Verification
+          [Native macOS 27 ARM64 build](https://github.com/zel0th/AstraGlass/actions/runs/51964936990/job/160666408755): core 19/19, fixed-star and transit bridges 5/5 each, city-atlas 44, legacy 7/7, workspace 23/23, resource geometry and PDF export passed. App and DMG signatures, relocated Astrolog calculations and checksums verified.
+          Apple Silicon, macOS 27+, ad-hoc signed, not Apple-notarized. Corresponding source and third-party notices included. AGPL-3.0-or-later distribution, separately licensed original components as documented.
+          END_NOTES
+          gh release create v0.3.14 AstraGlass-0.3.14-macOS-arm64.dmg AstraGlass-0.3.14-macOS-arm64.zip AstraGlass-0.3.14-source.zip SHA256SUMS --repo zel0th/AstraGlass --target a8f790f5639f5850d66014b21a23ee0ec25eb771 --title "AstraGlass 0.3.14 — Fixed stars" --notes-file notes.md --prerelease
+          test "$(gh api repos/zel0th/AstraGlass/git/ref/tags/v0.3.14 --jq .object.sha)" = a8f790f5639f5850d66014b21a23ee0ec25eb771
+          gh release view v0.3.14 --repo zel0th/AstraGlass --json isDraft,isPrerelease,assets | jq -e '.isDraft == false and .isPrerelease == true and ([.assets[] | select(.name == "AstraGlass-0.3.14-macOS-arm64.zip" and .size == 5943966)] | length == 1) and ([.assets[] | select(.name == "AstraGlass-0.3.14-macOS-arm64.dmg" and .size == 6949595)] | length == 1) and ([.assets[] | select(.name == "AstraGlass-0.3.14-source.zip" and .size == 4403629)] | length == 1) and ([.assets[] | select(.name == "SHA256SUMS")] | length == 1)'
