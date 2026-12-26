@@ -1,0 +1,66 @@
+name: Publish verified AstraGlass 0.3.15 preview
+on:
+  push:
+    branches: [codex/publish-0315]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'zel0th/AstraGlass' && github.ref == 'refs/heads/codex/publish-0315'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require exact successful native build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/zel0th/AstraGlass/actions/runs/51977436280 | jq -e '.head_sha == "a4189355619a8300f0612a52d2897a7caab5b5b9" and .conclusion == "success"'
+          gh api repos/zel0th/AstraGlass/actions/runs/51977436280/jobs | jq -e '([.jobs[] | select(.id == 160705927195 and .name == "build" and .conclusion == "success")] | length == 1)'
+          gh api repos/zel0th/AstraGlass/actions/artifacts/17924102605 | jq -e '.workflow_run.head_sha == "a4189355619a8300f0612a52d2897a7caab5b5b9" and .digest == "sha256:af2d23e4b88edb0df317f953603e995ee79002f9ae93e1b0a78098e663f7a63c" and .expired == false'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: astraglass-preview-0.3.15
+          run-id: 51977436280
+          github-token: ${{ github.token }}
+          path: release
+      - name: Verify and publish exact package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd release
+          test "$(stat -c '%s' AstraGlass-0.3.15-macOS-arm64.dmg)" = 7040671
+          test "$(stat -c '%s' AstraGlass-0.3.15-macOS-arm64.zip)" = 5999303
+          test "$(stat -c '%s' AstraGlass-0.3.15-source.zip)" = 4462149
+          printf '%s  %s\n' 799042d68ce50544da0a4020acbf18d4d528f51f4a0d5f987308a68a6150dcd8 AstraGlass-0.3.15-macOS-arm64.dmg f575bd0ffc4aa5f0daf6f3a82782852da8d985483aa05f7e5b5eab97c6b55268 AstraGlass-0.3.15-macOS-arm64.zip 5ec9fb8f94a7c2e82f8fba136c4ae85f345e4ce9e6bae3acaa351b6546cb3591 AstraGlass-0.3.15-source.zip | sha256sum -c -
+          sha256sum -c SHA256SUMS
+          unzip -tq AstraGlass-0.3.15-macOS-arm64.zip
+          unzip -tq AstraGlass-0.3.15-source.zip
+          if gh release view v0.3.15 --repo zel0th/AstraGlass >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite"; exit 1
+          fi
+          if gh api repos/zel0th/AstraGlass/git/ref/tags/v0.3.15 > tag.json 2>/dev/null; then
+            jq -e '.object.sha == "a4189355619a8300f0612a52d2897a7caab5b5b9"' tag.json
+          fi
+          cat > notes.md <<'END_NOTES'
+          ## Русский
+          - Отдельная встроенная библиотека Вивиана Робсона по оригиналу 1923 года: 333 записи по 31 объекту Astrolog, включая 213 трактовок конкретных соединений.
+          - Сведения привязаны к печатным страницам источника; Плеяды явно отделены от индивидуальной Альционы, сложные условия не активируются автоматически по одному соединению.
+          - Пробелы скана на стр. 120 и 135 явно отмечены; отсутствующие записи не выдумываются. Это исторические астрологические представления, не научные прогнозы.
+          - Локальная библиотека Подводного и импортированные пользовательские тексты не заменяются и не публикуются. Точные описания звёзд Робсона доступны независимо от выбранной основной коллекции.
+
+          ## English
+          - Separate bundled Russian-language collection of Vivian Robson's original 1923 work: 333 records across 31 Astrolog catalog objects, including 213 exact conjunctions.
+          - Original printed page references, explicit Pleiades group cross-reference, no fabricated missing material or false automatic matching of complex conditions.
+          - The source scan lacks pages 120 and 135; partial entries are labeled. Historical astrology, not scientifically validated predictions.
+          - Private Podvodny/user collections remain independent and are neither overwritten nor distributed. Exact star lookups supplement the current collection.
+
+          ## Verification
+          [Native macOS 27 ARM64 build](https://github.com/zel0th/AstraGlass/actions/runs/51977436280/job/160705927195): core 20/20, Robson index 8/8, both bridges 5/5, city atlas 44, legacy 7/7, workspace 24/24 including real research selections and separate local library. Native PDF, bundle signatures, relocated Astrolog and DMG checks passed. Packaged Robson data matches exact source checksum.
+          Apple Silicon, macOS 27+, ad-hoc signed, not Apple-notarized. Corresponding source and third-party notices included. AGPL-3.0-or-later distribution, separately licensed original components as documented.
+          END_NOTES
+          gh release create v0.3.15 AstraGlass-0.3.15-macOS-arm64.dmg AstraGlass-0.3.15-macOS-arm64.zip AstraGlass-0.3.15-source.zip SHA256SUMS --repo zel0th/AstraGlass --target a4189355619a8300f0612a52d2897a7caab5b5b9 --title "AstraGlass 0.3.15 — Vivian Robson collection" --notes-file notes.md --prerelease
+          test "$(gh api repos/zel0th/AstraGlass/git/ref/tags/v0.3.15 --jq .object.sha)" = a4189355619a8300f0612a52d2897a7caab5b5b9
+          gh release view v0.3.15 --repo zel0th/AstraGlass --json isDraft,isPrerelease,assets | jq -e '.isDraft == false and .isPrerelease == true and ([.assets[] | select(.name == "AstraGlass-0.3.15-macOS-arm64.zip" and .size == 5999303)] | length == 1) and ([.assets[] | select(.name == "AstraGlass-0.3.15-macOS-arm64.dmg" and .size == 7040671)] | length == 1) and ([.assets[] | select(.name == "AstraGlass-0.3.15-source.zip" and .size == 4462149)] | length == 1) and ([.assets[] | select(.name == "SHA256SUMS")] | length == 1)'
