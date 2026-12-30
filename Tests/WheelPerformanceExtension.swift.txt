@@ -1,0 +1,21 @@
+
+// Test-only extension appended verbatim to each exact ChartWheel.swift copy;
+// the implementation and private methods/properties remain production code.
+extension ChartWheel {
+    func probeMarkers(radius: CGFloat, center: CGPoint) -> ([Int: CGPoint], [Int: CGPoint]) {
+        let planets = ChartWheelGeometry.planetMarkers(positions: visiblePlanets, asc: asc, radius: radius, center: center, comparison: isComparison)
+        let stars = ChartWheelGeometry.starMarkers(positions: visibleStars, asc: asc, radius: radius, center: center, comparison: isComparison)
+        let otherPlanets = ChartWheelGeometry.planetMarkers(positions: secondaryPlanets, asc: asc, radius: radius, center: center, secondary: true, comparison: isComparison)
+        let otherStars = ChartWheelGeometry.starMarkers(positions: secondaryStars, asc: asc, radius: radius, center: center, secondary: true, comparison: isComparison)
+        return (planets.merging(stars) { first, _ in first }, otherPlanets.merging(otherStars) { first, _ in first })
+    }
+
+    func probeEndpoints(radius: CGFloat, center: CGPoint, markers: [Int: CGPoint], secondaryMarkers: [Int: CGPoint]) -> [[Double]] {
+        visibleAspects.map { aspect in
+            if let pair = aspectEndpoints(aspect, radius: radius, center: center, markers: markers, secondaryMarkers: secondaryMarkers) {
+                return [Double(pair.0.x),Double(pair.0.y),Double(pair.1.x),Double(pair.1.y)]
+            }
+            return [-1,-1,-1,-1]
+        }
+    }
+}
