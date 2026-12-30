@@ -1,0 +1,108 @@
+name: Publish already verified AstraGlass 0.3.16
+on:
+  push:
+    branches: [codex/publish-0.3.16]
+    paths: ['.github/workflows/publish-astraglass-0316-verified.yml']
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: astraglass-publish-0316
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'zel0th/AstraGlass' && github.ref == 'refs/heads/codex/publish-0.3.16'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: zel0th/AstraGlass
+    steps:
+      - name: Verify exact native run and release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha=6b3a5db17c4759c3dc9d9fcf260d5d973a5a7772
+          gh api repos/zel0th/AstraGlass/actions/runs/52752723511 > run.json
+          jq -e --arg sha "$sha" '.head_sha == $sha and .run_attempt == 3 and .status == "completed" and .conclusion == "success"' run.json >/dev/null
+          gh api repos/zel0th/AstraGlass/actions/runs/52752723511/attempts/3/jobs > jobs.json
+          jq -e 'any(.jobs[]; .id == 163516323159 and .name == "build" and .conclusion == "success" and any(.steps[]; .name == "Exact chart geometry A/B and real synthetic wheel renders" and .conclusion == "success"))' jobs.json >/dev/null
+          gh api repos/zel0th/AstraGlass/actions/artifacts/18270963716 > meta.json
+          jq -e --arg sha "$sha" '.workflow_run.id == 52752723511 and .workflow_run.head_sha == $sha and .expired == false and .size_in_bytes == 19803956 and .digest == "sha256:4edec327aaf762272283512cf51e35cfab1c4f5ff66773ef23b1e83438ac25b5"' meta.json >/dev/null
+          gh api repos/zel0th/AstraGlass/actions/artifacts/18270963716/zip > preview.zip
+          echo '4edec327aaf762272283512cf51e35cfab1c4f5ff66773ef23b1e83438ac25b5  preview.zip' | sha256sum -c
+          unzip -tq preview.zip
+          python3 - <<'PY'
+          import hashlib, io, json, pathlib, plistlib, zipfile
+          expected = {
+              'dist/AstraGlass-0.3.16-macOS-arm64.zip': '8e92b62405e7e4eccb99c14a27d02eeb9a2eb9236a790cac0beb604158123497',
+              'dist/AstraGlass-0.3.16-macOS-arm64.dmg': '06f5e795b812cf425fe6790ab222aaeebaf6d6da6a759184498fda4ce4395de8',
+              'dist/AstraGlass-0.3.16-source.zip': '7533cb83272834b4ac07b92ec8195eacac3a0a9838d759537d6afd053b480d06',
+              'dist/SHA256SUMS': '135e64c114e4c6636cf2742d4d0917534c01c7202692e934cc212ae3a05d8c33',
+              '.build/wheel-performance/wheel-performance.json': '5a2a9168af0a17a09457f236b66004f5d20bd7c67490613ab85755cde428bce5',
+              '.build/wheel-performance/chart-render-after/natal-standard.png': 'ea261b813b546a78e8e7f66afbaecd7c4d3d91bdb6374b90d7b8433a9a23d2c6',
+              '.build/wheel-performance/chart-render-after/comparison-stars.png': 'b733882d79c3f52d13318cd85bc2cc53005e03aca380f2a128d49c22711deaa5',
+              '.build/wheel-performance/chart-render-after/natal-stars.png': '2299123ef633630f536dc95c896612e8c1e00daecbd7b863185b50b032a059f8',
+          }
+          output = pathlib.Path('release'); output.mkdir()
+          with zipfile.ZipFile('preview.zip') as z:
+              assert z.testzip() is None
+              assert len([n for n in z.namelist() if not n.endswith('/')]) == 11
+              for name, digest in expected.items():
+                  data = z.read(name)
+                  assert hashlib.sha256(data).hexdigest() == digest, name
+                  if 'chart-render-after/' in name:
+                      assert z.read(name.replace('chart-render-after/', 'chart-render-before/')) == data
+                  (output / pathlib.Path(name).name).write_bytes(data)
+          with zipfile.ZipFile(output/'AstraGlass-0.3.16-macOS-arm64.zip') as z:
+              assert z.testzip() is None
+              root='AstraGlass.app/Contents/'
+              p=plistlib.loads(z.read(root+'Info.plist'))
+              assert p['CFBundleIdentifier']=='com.zel0th.AstraGlass'
+              assert p['CFBundleShortVersionString']=='0.3.16' and str(p['CFBundleVersion'])=='20'
+              assert root+'_CodeSignature/CodeResources' in z.namelist()
+          report=json.loads((output/'wheel-performance.json').read_text())
+          assert report['baseline']=='a4189355619a8300f0612a52d2897a7caab5b5b9'
+          assert report['candidate']=='6b3a5db17c4759c3dc9d9fcf260d5d973a5a7772'
+          assert report['pairs']==5 and report['arch']=='arm64'
+          for scenario in report['scenarios'].values():
+              assert len(scenario['trials'])==5
+              for trial in scenario['trials']:
+                  for key in ('checksum','geometry_sha256','frames','endpoint_visits'):
+                      assert trial['before'][key]==trial['after'][key]
+          PY
+          (cd release && sha256sum -c SHA256SUMS && unzip -tq AstraGlass-0.3.16-source.zip)
+      - name: Publish only after remote asset verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v0.3.16
+          sha=6b3a5db17c4759c3dc9d9fcf260d5d973a5a7772
+          if gh release view "$tag" >/dev/null 2>&1 || gh api repos/zel0th/AstraGlass/git/ref/tags/"$tag" >/dev/null 2>&1; then
+            echo "Release or tag already exists; refusing to replace it." >&2
+            exit 1
+          fi
+          cat > notes.md <<'NOTES'
+          ## Русский
+          - Оптимизированы операции поиска объектов, вычисления геометрии и конечных точек аспектов карты.
+          - Синтетический нативный тест: геометрия кадра 6,6× быстрее, CPU −85%, пиковая физическая память практически без изменений. Поиск отдельно 45,2× быстрее. Это не ускорение астрологического движка или всего приложения.
+          - Три нативные карты с синтетическими данными до и после побайтово идентичны; результаты вычислений совпали.
+          ## English
+          - Optimized chart geometry and aspect endpoint lookup using snapshot-local indexes.
+          - Native synthetic benchmark: frame geometry 6.6× faster, CPU time down 85%, peak physical footprint unchanged; lookup-only 45.2× faster. These are isolated operations, not whole-app or engine performance.
+          - Three rendered charts and marker/endpoint results were byte-identical.
+          ## Native verification
+          [Native macOS 27 Apple Silicon run](https://github.com/zel0th/AstraGlass/actions/runs/52752723511), attempt 3: 7/7 engine checks, 24/24 model/integration checks, database/import/PDF and graphics resources, verified ZIP and DMG. Five alternating benchmark pairs; raw JSON attached. Ad hoc signed, not Apple-notarized.
+          NOTES
+          gh release create "$tag" release/* --target "$sha" --title 'AstraGlass 0.3.16 — Chart geometry performance' --notes-file notes.md --draft --prerelease
+          rid=$(gh api repos/zel0th/AstraGlass/releases --paginate | jq -s -er '[.[][] | select(.tag_name == "v0.3.16" and .draft == true)] | if length == 1 then .[0].id else error("Expected one matching draft") end')
+          gh api repos/zel0th/AstraGlass/releases/"$rid"/assets > assets.json
+          jq -e 'length == 8 and all(.[]; .state == "uploaded")' assets.json >/dev/null
+          for f in release/*; do
+            name=$(basename "$f")
+            digest=$(sha256sum "$f" | cut -d' ' -f1)
+            size=$(stat -c %s "$f")
+            jq -e --arg n "$name" --arg digest "sha256:$digest" --argjson size "$size" 'any(.[]; .name == $n and .digest == $digest and .size == $size)' assets.json >/dev/null
+          done
+          gh release edit "$tag" --draft=false --prerelease
+          gh api repos/zel0th/AstraGlass/releases/tags/"$tag" --jq '{tag_name, target_commitish, draft, prerelease, assets: [.assets[] | {name, size, digest}]}'
