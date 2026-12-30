@@ -54,7 +54,7 @@ enum ChartWheelGeometry {
                 }
             }
             let distance: (CGPoint) -> CGFloat = { candidate in
-                placed.values.map { hypot($0.x - candidate.x, $0.y - candidate.y) }.min() ?? .greatestFiniteMagnitude
+                placed.values.lazy.map { hypot($0.x - candidate.x, $0.y - candidate.y) }.min() ?? .greatestFiniteMagnitude
             }
             placed[planet.id] = candidates.first { candidate in
                 placed.values.allSatisfy { abs($0.x - candidate.x) >= width || abs($0.y - candidate.y) >= height }
@@ -79,7 +79,7 @@ enum ChartWheelGeometry {
                 (offset == 0 ? [0.0] : [offset, -offset]).map { point(star.longitude + $0, asc: asc, radius: lane, center: center) }
             }
             let nearest: (CGPoint) -> CGFloat = { candidate in
-                result.values.map { hypot($0.x - candidate.x, $0.y - candidate.y) }.min() ?? .greatestFiniteMagnitude
+                result.values.lazy.map { hypot($0.x - candidate.x, $0.y - candidate.y) }.min() ?? .greatestFiniteMagnitude
             }
             result[star.id] = locations.first { nearest($0) >= spacing } ?? locations.max { nearest($0) < nearest($1) }
         }

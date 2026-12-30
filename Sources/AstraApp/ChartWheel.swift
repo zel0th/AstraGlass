@@ -16,6 +16,14 @@ struct ChartWheel: View {
     let selectedAspect: ChartAspect?
     let selectedSign: Int?
     let selectedHouse: Int?
+    // Immutable snapshot projections: drawing and accessibility hit targets
+    // share the same lookup instead of rebuilding dictionaries per aspect.
+    private let visiblePlanets: [PlanetPosition]
+    private let visibleStars: [PlanetPosition]
+    private let secondaryPlanets: [PlanetPosition]
+    private let secondaryStars: [PlanetPosition]
+    private let positionsByID: [Int: PlanetPosition]
+    private let secondaryPositions: [Int: PlanetPosition]?
     @Environment(\.colorScheme) private var colorScheme
 
     init(snapshot: ChartSnapshot, selectedPlanet: Int, select: @escaping (Int) -> Void,
@@ -31,19 +39,17 @@ struct ChartWheel: View {
         self.selectSign = selectSign; self.selectAspect = selectAspect
         self.selectedAspect = selectedAspect; self.selectedSign = selectedSign
         self.selectHouse = selectHouse; self.selectedHouse = selectedHouse
+        visiblePlanets = snapshot.positions.filter { !$0.isFixedStar }
+        visibleStars = snapshot.positions.filter(\.isFixedStar)
+        secondaryPlanets = secondarySnapshot?.positions.filter { !$0.isFixedStar } ?? []
+        secondaryStars = secondarySnapshot?.positions.filter(\.isFixedStar) ?? []
+        positionsByID = Dictionary(snapshot.positions.lazy.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        secondaryPositions = secondarySnapshot.map {
+            Dictionary($0.positions.lazy.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        }
     }
 
     private var asc: Double { snapshot.ascendant ?? snapshot.houseCusps.first ?? 0 }
-    private var visiblePlanets: [PlanetPosition] { snapshot.positions.filter { !$0.isFixedStar } }
-    private var visibleStars: [PlanetPosition] { snapshot.positions.filter(\.isFixedStar) }
-    private var secondaryPlanets: [PlanetPosition] { secondarySnapshot?.positions.filter { !$0.isFixedStar } ?? [] }
-    private var secondaryStars: [PlanetPosition] { secondarySnapshot?.positions.filter(\.isFixedStar) ?? [] }
-    private var positionsByID: [Int: PlanetPosition] {
-        Dictionary(snapshot.positions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-    }
-    private var secondaryPositions: [Int: PlanetPosition]? {
-        secondarySnapshot.map { Dictionary($0.positions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }) }
-    }
     private var isComparison: Bool { secondarySnapshot != nil }
     private var aspectRadius: CGFloat { isComparison ? 0.29 : 0.43 }
     private var visibleAspects: [ChartAspect] {
