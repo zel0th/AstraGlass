@@ -1,4 +1,6 @@
 import Foundation
+import AppKit
+import SwiftUI
 
 private struct WorkspaceTestFailure: Error, CustomStringConvertible {
     let description: String
@@ -15,6 +17,19 @@ struct WorkspaceTests {
         while running() {
             guard Date() < deadline else { throw WorkspaceTestFailure(description: "Workspace operation timed out") }
             try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    static func checkCompactEditor(engine: AstrologEngine, folder: URL) throws {
+        // Hosted production editor, synthetic workspace only; the user’s data
+        // and running app are never accessed.
+        _ = NSApplication.shared
+        let model = WorkspaceModel(engine: engine, databaseURL: folder.appendingPathComponent("compact-editor.json"))
+        for secondary in [false, true] {
+            let host = NSHostingController(rootView: ChartEditor(model: model, secondary: secondary))
+            let size = host.sizeThatFits(in: CGSize(width: 880, height: 440))
+            try require(size.width <= 880.5 && size.height <= 440.5 && size.height >= 420,
+                        "Chart editor must fit a compact height without forcing the old 760-point sheet")
         }
     }
 
@@ -510,6 +525,7 @@ struct WorkspaceTests {
 
             try await checkTimeNavigation(engine: engine, folder: dbFolder)
             checks.append("Calendar/DST and rapid primary/secondary time navigation")
+            try checkCompactEditor(engine: engine, folder: dbFolder)
             try await checkPlaybackAndCalendar(engine: engine, folder: dbFolder)
             checks.append("Real-ephemeris playback through DST fold, atomic frame, cancellation, private UTC calendar format")
             try await checkTransitTimeline(engine: engine, folder: dbFolder)

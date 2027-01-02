@@ -47,6 +47,10 @@ struct ChartEditor: View {
                 Spacer()
                 SavedChartPicker(model: model, selectedID: loadedChartID, choose: loadSavedChart)
             }
+            // Keep the action row visible even when the conditional time-zone fields
+            // or translated descriptions increase the form height.
+            ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 18) {
             TextField(L10n.text("Название карты", "Chart title"), text: $title).textFieldStyle(.roundedBorder)
             HStack(alignment: .top, spacing: 20) {
                 VStack(alignment: .leading, spacing: 14) {
@@ -125,17 +129,22 @@ struct ChartEditor: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            if let validationError { Text(validationError).foregroundStyle(.red).font(.caption) }
-            Spacer(minLength: 0)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 4)
+            }
+            .accessibilityIdentifier("chart.editor.form")
+            if let validationError { Text(validationError).foregroundStyle(.red).font(.caption).fixedSize(horizontal: false, vertical: true) }
             Divider()
             HStack {
-                Button(L10n.text("Отмена", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L10n.text("Отмена", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("chart.editor.cancel")
                 Spacer()
                 Button(L10n.text("Применить", "Apply")) { apply() }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
                     .disabled(automaticTimeZone && (timeZoneError != nil || selectedMatch == nil))
+                    .accessibilityIdentifier("chart.editor.apply")
             }
         }
-        .padding(24).frame(width: 880, height: 760)
+        .padding(24)
+        .frame(width: 880)
+        .frame(minHeight: 420, idealHeight: 760, maxHeight: 760)
         .onAppear(perform: initialize)
         .onChange(of: civilFields) { _, value in if initialized && value != resolvedCivilFields { refreshTimeZone() } }
         .onChange(of: automaticTimeZone) { _, value in if initialized && value != resolvedAutomaticTimeZone { refreshTimeZone() } }
