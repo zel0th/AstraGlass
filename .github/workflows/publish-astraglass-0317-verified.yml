@@ -1,0 +1,143 @@
+name: Publish already verified AstraGlass 0.3.17
+on:
+  push:
+    branches: [codex/publish-0.3.17]
+    paths: ['.github/workflows/publish-astraglass-0317-verified.yml']
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: astraglass-publish-0317
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'zel0th/AstraGlass' && github.ref == 'refs/heads/codex/publish-0.3.17'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: zel0th/AstraGlass
+    steps:
+      - name: Verify exact native run and release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha=0ebaee061090de9a294d24d2bd969d9aa0606c1f
+          gh api repos/zel0th/AstraGlass/actions/runs/53281905556 > run.json
+          jq -e --arg sha "$sha" '.head_sha == $sha and .head_branch == "codex/ux-0.3.17-20270102" and .run_attempt == 2 and .status == "completed" and .conclusion == "success"' run.json >/dev/null
+          gh api repos/zel0th/AstraGlass/actions/runs/53281905556/attempts/2/jobs > jobs.json
+          jq -e 'any(.jobs[]; . as $job | .id == 165012006400 and .name == "build" and .conclusion == "success" and all(["Require native hosted Apple Silicon","Verify the SDK and run regression tests","Exact chart geometry A/B and real synthetic wheel renders","Package and verify signed public binaries"][]; . as $step | any($job.steps[]; .name == $step and .conclusion == "success")))' jobs.json >/dev/null
+          gh api repos/zel0th/AstraGlass/actions/artifacts/18460133442 > meta.json
+          jq -e --arg sha "$sha" '.id == 18460133442 and .name == "AstraGlass-0.3.17-preview-0ebaee061090de9a294d24d2bd969d9aa0606c1f" and .workflow_run.id == 53281905556 and .workflow_run.head_sha == $sha and .expired == false and .size_in_bytes == 19827796 and .digest == "sha256:afa0960d38f87f672e6594ffe906de75d0b3d7db9fe92be398c45a9c51393b1d"' meta.json >/dev/null
+          gh api repos/zel0th/AstraGlass/actions/artifacts/18460133442/zip > preview.zip
+          echo 'afa0960d38f87f672e6594ffe906de75d0b3d7db9fe92be398c45a9c51393b1d  preview.zip' | sha256sum -c
+          unzip -tq preview.zip
+          python3 - <<'PY'
+          import hashlib, io, json, pathlib, plistlib, zipfile
+          expected = {
+              'dist/AstraGlass-0.3.17-macOS-arm64.zip': 'f2273b69a14df59664c4ad01065fb7ab32ece98fd6cbd5594c73980f67ea43d2',
+              'dist/AstraGlass-0.3.17-macOS-arm64.dmg': '6765c13ce9b14de39f892452bee4883ee5657bba619906815cca221489063a77',
+              'dist/AstraGlass-0.3.17-source.zip': '06659bc41c44bfa9afe7dc82a7c45781930a8869f5aba8ce60af0d2301c7afcc',
+              'dist/SHA256SUMS': 'f0c1fd4c13946f5671fc87db267f3068801550dc056a17ccfaacd32ac0b52e4f',
+              '.build/wheel-performance/wheel-performance.json': '6c0944396a26c9584eba7b57f6700db83ddda205f41c6f0e13843e33ca6364dd',
+              '.build/wheel-performance/chart-render-after/natal-standard.png': 'ea261b813b546a78e8e7f66afbaecd7c4d3d91bdb6374b90d7b8433a9a23d2c6',
+              '.build/wheel-performance/chart-render-after/comparison-stars.png': 'b733882d79c3f52d13318cd85bc2cc53005e03aca380f2a128d49c22711deaa5',
+              '.build/wheel-performance/chart-render-after/natal-stars.png': '2299123ef633630f536dc95c896612e8c1e00daecbd7b863185b50b032a059f8',
+          }
+          output = pathlib.Path('release'); output.mkdir()
+          with zipfile.ZipFile('preview.zip') as z:
+              assert z.testzip() is None
+              names=set(expected) | {n.replace('chart-render-after/', 'chart-render-before/') for n in expected if 'chart-render-after/' in n}
+              assert len(z.namelist()) == 11 and set(z.namelist()) == names, z.namelist()
+              assert len(z.read('dist/AstraGlass-0.3.17-macOS-arm64.zip')) == 6009170
+              assert len(z.read('dist/AstraGlass-0.3.17-macOS-arm64.dmg')) == 7049540
+              assert len(z.read('dist/AstraGlass-0.3.17-source.zip')) == 4475084
+              for name, digest in expected.items():
+                  data = z.read(name)
+                  assert hashlib.sha256(data).hexdigest() == digest, name
+                  if 'chart-render-after/' in name:
+                      assert z.read(name.replace('chart-render-after/', 'chart-render-before/')) == data
+                  (output / pathlib.Path(name).name).write_bytes(data)
+          with zipfile.ZipFile(output/'AstraGlass-0.3.17-macOS-arm64.zip') as z:
+              assert z.testzip() is None
+              root='AstraGlass.app/Contents/'
+              p=plistlib.loads(z.read(root+'Info.plist'))
+              assert p['CFBundleIdentifier']=='com.zel0th.AstraGlass'
+              assert p['CFBundleShortVersionString']=='0.3.17' and str(p['CFBundleVersion'])=='21'
+              assert p['LSMinimumSystemVersion']=='27.0'
+              assert root+'_CodeSignature/CodeResources' in z.namelist()
+              for path,digest in {
+                  'MacOS/AstraGlass':'aa59bb951c75171a1ac963bb981608b9da79628211b8e6724288ead4f7ea6665',
+                  'Helpers/astrolog':'ceee6c90556cf9cf0f2becf374c414f574ac64df81bb062b76c25cba2c1dcb90',
+                  'Helpers/zic':'77086d9d0789947a37eb074aa6e70166d9dcf09cea0a9641f0323db611ffe621'
+              }.items():
+                  data=z.read(root+path)
+                  assert data[:8].hex()=='cffaedfe0c000001' and hashlib.sha256(data).hexdigest()==digest, path
+              licenses=[
+                  ('LICENSE','LICENSE'),
+                  ('Astrolog-License.htm','Upstream/Astrolog/license.htm'),
+                  ('TimeZones/LICENSE-IANA.txt','Upstream/IANA-tz/LICENSE'),
+                  ('Fonts/LICENSE-DejaVu.txt','Resources/Fonts/LICENSE-DejaVu.txt'),
+                  ('Fonts/LICENSE-Astronomicon.txt','Resources/Fonts/LICENSE-Astronomicon.txt'),
+                  ('Engine/ephem/LICENSE-Swiss-Ephemeris.txt','Upstream/Astrolog/ephem/LICENSE-Swiss-Ephemeris.txt'),
+              ]
+              with zipfile.ZipFile(output/'AstraGlass-0.3.17-source.zip') as source:
+                  assert source.testzip() is None
+                  for app_path,source_path in licenses:
+                      assert z.read(root+'Resources/'+app_path)==source.read('AstraGlass-0.3.17/'+source_path), app_path
+          report=json.loads((output/'wheel-performance.json').read_text())
+          assert report['baseline']=='a4189355619a8300f0612a52d2897a7caab5b5b9'
+          assert report['candidate']=='0ebaee061090de9a294d24d2bd969d9aa0606c1f'
+          assert report['pairs']==5 and report['arch']=='arm64'
+          isolation=report['source_isolation']
+          assert isolation['editor_release_base']=='6b3a5db17c4759c3dc9d9fcf260d5d973a5a7772'
+          assert isolation['editor_baseline_git_blob']==isolation['editor_compiled_in_both_benchmark_binaries_git_blob']=='f0f88de6fd30a555b56a1452dc191daef7ac0510'
+          assert isolation['editor_reviewed_product_git_blob']=='c0a5f3cef7d26d9d5924c6de4a087727174560d1' and isolation['editor_product_source_used_in_benchmark'] is False
+          for scenario in report['scenarios'].values():
+              assert len(scenario['trials'])==5
+              for trial in scenario['trials']:
+                  for key in ('checksum','geometry_sha256','frames','endpoint_visits'):
+                      assert trial['before'][key]==trial['after'][key]
+          PY
+          (cd release && sha256sum -c SHA256SUMS && unzip -tq AstraGlass-0.3.17-source.zip)
+      - name: Publish only after remote asset verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v0.3.17
+          sha=0ebaee061090de9a294d24d2bd969d9aa0606c1f
+          if gh release view "$tag" >/dev/null 2>&1 || gh api repos/zel0th/AstraGlass/git/ref/tags/"$tag" >/dev/null 2>&1; then
+            echo "Release or tag already exists; refusing to replace it." >&2
+            exit 1
+          fi
+          cat > notes.md <<'NOTES'
+          ## Русский
+          - Исправлено поведение редактора карты при небольшой высоте окна: содержимое формы прокручивается, «Отмена» и «Применить» остаются вне прокручиваемой области. Вычисления и сохранение данных не изменены.
+          - Сохранена оптимизация геометрии карты из 0.3.16. Три нативные карты с синтетическими данными до и после побайтово идентичны; результаты вычислений совпали.
+          ## English
+          - Chart editor now scrolls its form at limited heights with Cancel and Apply outside the scroll content. Calculation and persistence behavior unchanged.
+          - Existing wheel geometry optimization retained. Isolated native benchmark against historical baseline a418935: frame geometry 6.65× faster, CPU time down about 85%; lookup-only 45.9× faster. These measurements do not measure an additional 0.3.17 speedup or the editor, full app or engine. Both benchmark binaries use the same frozen earlier editor to isolate the wheel.
+          ## Native verification
+          [Native macOS 27 Apple Silicon run](https://github.com/zel0th/AstraGlass/actions/runs/53281905556), attempt 2: 20/20 Swift engine adapter checks, 7/7 actual Astrolog engine checks, 24/24 workspace/model integration checks including actual primary/secondary compact editor fitting at 880×440; transit, star catalog, Robson index, city atlas, database/import/PDF and graphics resources passed. Five alternating geometry pairs and three 1520px wheel renders byte-identical; raw benchmark JSON attached. No screenshot of the editor was captured. Verified ZIP and DMG, ad hoc signed, not Apple-notarized. Corresponding sources and AGPL-3.0/third-party licenses included unchanged.
+          NOTES
+          gh release create "$tag" release/* --target "$sha" --title 'AstraGlass 0.3.17 — Compact chart editor' --notes-file notes.md --draft --prerelease
+          rid=$(gh api repos/zel0th/AstraGlass/releases --paginate | jq -s -er '[.[][] | select(.tag_name == "v0.3.17" and .draft == true)] | if length == 1 then .[0].id else error("Expected one matching draft") end')
+          gh api repos/zel0th/AstraGlass/releases/"$rid"/assets > assets.json
+          jq -e 'length == 8 and all(.[]; .state == "uploaded")' assets.json >/dev/null
+          for f in release/*; do
+            name=$(basename "$f")
+            digest=$(sha256sum "$f" | cut -d' ' -f1)
+            size=$(stat -c %s "$f")
+            jq -e --arg n "$name" --arg digest "sha256:$digest" --argjson size "$size" 'any(.[]; .name == $n and .digest == $digest and .size == $size)' assets.json >/dev/null
+          done
+          gh release edit "$tag" --draft=false --prerelease
+          gh api repos/zel0th/AstraGlass/releases/tags/"$tag" > published.json
+          jq -e --arg sha "$sha" '.tag_name=="v0.3.17" and .target_commitish==$sha and .draft==false and .prerelease==true and (.assets | length)==8' published.json >/dev/null
+          gh api repos/zel0th/AstraGlass/git/ref/tags/"$tag" | jq -e --arg sha "$sha" '.object.type=="commit" and .object.sha==$sha' >/dev/null
+          for f in release/*; do
+            name=$(basename "$f")
+            digest=$(sha256sum "$f" | cut -d' ' -f1)
+            size=$(stat -c %s "$f")
+            jq -e --arg n "$name" --arg digest "sha256:$digest" --argjson size "$size" 'any(.assets[]; .name==$n and .digest==$digest and .size==$size and .state=="uploaded")' published.json >/dev/null
+          done
+          jq '{tag_name, target_commitish, draft, prerelease, assets: [.assets[] | {name, size, digest}]}' published.json
